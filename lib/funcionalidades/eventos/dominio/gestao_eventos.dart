@@ -66,6 +66,21 @@ class LinhaRelatorio {
   final int entradas;
 }
 
+/// Quantos bilhetes de um tipo se venderam na app num lote.
+class VendaPorLote {
+  const VendaPorLote({
+    required this.tipoNome,
+    required this.lote,
+    required this.vendidos,
+    required this.recebido,
+  });
+
+  final String tipoNome;
+  final int lote;
+  final int vendidos;
+  final double recebido;
+}
+
 class PagamentoAoOrganizador {
   const PagamentoAoOrganizador({
     required this.valor,
@@ -79,10 +94,17 @@ class PagamentoAoOrganizador {
 }
 
 class RelatorioEvento {
-  const RelatorioEvento({required this.linhas, required this.pagamentos});
+  const RelatorioEvento({
+    required this.linhas,
+    required this.pagamentos,
+    this.vendasPorLote = const <VendaPorLote>[],
+  });
 
   final List<LinhaRelatorio> linhas;
   final List<PagamentoAoOrganizador> pagamentos;
+
+  /// Vendas pagas na app, por tipo e lote (só as linhas com vendas).
+  final List<VendaPorLote> vendasPorLote;
 
   double _soma(double Function(LinhaRelatorio) campo) =>
       linhas.fold(0, (double total, LinhaRelatorio l) => total + campo(l));

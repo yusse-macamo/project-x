@@ -186,7 +186,7 @@ class _CartaoEvento extends StatelessWidget {
         ? ''
         : desde == 0
         ? 'Grátis'
-        : 'Desde ${formatarMt(desde)}';
+        : 'Desde ${formatarMt(desde)}${evento.temLotes ? ' · ${Evento.nomeLote(evento.loteAtual)}' : ''}';
 
     return Card(
       margin: EdgeInsets.zero,

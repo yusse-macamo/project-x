@@ -56,23 +56,39 @@ class EcraEditarEvento extends ConsumerWidget {
   }
 }
 
+String _textoPreco(double preco) =>
+    preco.toStringAsFixed(preco % 1 == 0 ? 0 : 2);
+
 class _LinhaTipo {
-  _LinhaTipo(TipoBilhete? tipo)
+  _LinhaTipo(TipoBilhete? tipo, int numeroLotes)
     : id = tipo?.id ?? '',
       nome = TextEditingController(text: tipo?.nome ?? 'Normal'),
-      preco = TextEditingController(
-        text: tipo == null ? '' : tipo.precoMt.toStringAsFixed(0),
-      ),
+      precos = <TextEditingController>[
+        for (int lote = 1; lote <= numeroLotes; lote++)
+          TextEditingController(
+            text: tipo == null ? '' : _textoPreco(tipo.precoNoLote(lote)),
+          ),
+      ],
       lotacao = TextEditingController(text: tipo?.lotacao?.toString() ?? '');
 
   final String id;
   final TextEditingController nome;
-  final TextEditingController preco;
+
+  /// Um preço por lote, do 1.º ao último.
+  final List<TextEditingController> precos;
   final TextEditingController lotacao;
+
+  /// O novo lote começa com o preço do anterior, para só mudar o que sobe.
+  void acrescentarLote() =>
+      precos.add(TextEditingController(text: precos.last.text));
+
+  void tirarUltimoLote() => precos.removeLast().dispose();
 
   void dispose() {
     nome.dispose();
-    preco.dispose();
+    for (final TextEditingController p in precos) {
+      p.dispose();
+    }
     lotacao.dispose();
   }
 }
@@ -117,12 +133,28 @@ class _FormularioState extends ConsumerState<_Formulario> {
           .copyWith(hour: 20, minute: 0, second: 0, millisecond: 0);
   late DateTime? _fim = _o?.fim;
   late bool _taxaPeloCliente = _o?.taxaPagaPeloCliente ?? false;
+  late int _numeroLotes = _o?.numeroLotes ?? 1;
+  late final int _loteAtual = _o?.loteAtual ?? 1;
   late final List<_LinhaTipo> _tipos = <_LinhaTipo>[
     if (_o == null || _o.tipos.isEmpty)
-      _LinhaTipo(null)
+      _LinhaTipo(null, _numeroLotes)
     else
-      for (final TipoBilhete t in _o.tipos) _LinhaTipo(t),
+      for (final TipoBilhete t in _o.tipos) _LinhaTipo(t, _numeroLotes),
   ];
+
+  void _acrescentarLote() => setState(() {
+    _numeroLotes++;
+    for (final _LinhaTipo t in _tipos) {
+      t.acrescentarLote();
+    }
+  });
+
+  void _tirarUltimoLote() => setState(() {
+    _numeroLotes--;
+    for (final _LinhaTipo t in _tipos) {
+      t.tirarUltimoLote();
+    }
+  });
   String? _cartazNovo;
   bool _aGuardar = false;
 
@@ -208,15 +240,10 @@ class _FormularioState extends ConsumerState<_Formulario> {
       comissaoPercentual: RegrasEvento.lerValor(_comissao.text) ?? 8,
       taxaPagaPeloCliente: _taxaPeloCliente,
       estado: _o?.estado ?? EstadoEvento.rascunho,
+      numeroLotes: _numeroLotes,
+      loteAtual: _loteAtual,
       tipos: <TipoBilhete>[
-        for (int i = 0; i < _tipos.length; i++)
-          TipoBilhete(
-            id: _tipos[i].id,
-            nome: _tipos[i].nome.text.trim(),
-            precoMt: RegrasEvento.lerValor(_tipos[i].preco.text) ?? 0,
-            lotacao: int.tryParse(_tipos[i].lotacao.text.trim()),
-            ordem: i,
-          ),
+        for (int i = 0; i < _tipos.length; i++) _tipo(_tipos[i], i),
       ],
     );
     setState(() => _aGuardar = true);
@@ -240,6 +267,23 @@ class _FormularioState extends ConsumerState<_Formulario> {
         mostrarAviso(context, e.mensagem);
       }
     }
+  }
+
+  TipoBilhete _tipo(_LinhaTipo linha, int ordem) {
+    final List<double> precos = <double>[
+      for (final TextEditingController p in linha.precos)
+        RegrasEvento.lerValor(p.text) ?? 0,
+    ];
+    // Um evento que nunca teve lotes continua com um preço só.
+    final bool comLotes = _numeroLotes > 1 || (_o?.temLotes ?? false);
+    return TipoBilhete(
+      id: linha.id,
+      nome: linha.nome.text.trim(),
+      precoMt: precos[_loteAtual.clamp(1, precos.length) - 1],
+      lotacao: int.tryParse(linha.lotacao.text.trim()),
+      ordem: ordem,
+      precosLotes: comLotes ? precos : const <double>[],
+    );
   }
 
   @override
@@ -397,10 +441,57 @@ class _FormularioState extends ConsumerState<_Formulario> {
               ),
             ),
             const SizedBox(height: 24),
+            Text('Lotes', style: textos.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              _numeroLotes == 1
+                  ? 'Um só preço. Acrescenta um lote para vender mais tarde a '
+                        'outro preço (por exemplo, o 2.º lote mais caro).'
+                  : 'Cada tipo tem um preço em cada lote. Está à venda o '
+                        '${Evento.nomeLote(_loteAtual)}: mudas de lote no '
+                        'painel do evento.',
+              style: textos.bodySmall?.copyWith(color: cores.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                TextButton.icon(
+                  onPressed: _numeroLotes >= Evento.maximoLotes
+                      ? null
+                      : _acrescentarLote,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(
+                    'Acrescentar ${Evento.nomeLote(_numeroLotes + 1)}',
+                  ),
+                ),
+                if (_numeroLotes > 1)
+                  TextButton.icon(
+                    // O lote à venda não se tira: muda-se primeiro de lote.
+                    onPressed: _numeroLotes <= _loteAtual
+                        ? null
+                        : _tirarUltimoLote,
+                    icon: const Icon(Icons.remove_rounded),
+                    label: Text('Tirar o ${Evento.nomeLote(_numeroLotes)}'),
+                  ),
+              ],
+            ),
+            if (_numeroLotes > 1 && _numeroLotes <= _loteAtual)
+              Text(
+                'O ${Evento.nomeLote(_loteAtual)} está à venda e não pode '
+                'ser tirado.',
+                style: textos.bodySmall?.copyWith(
+                  color: cores.onSurfaceVariant,
+                ),
+              ),
+            const SizedBox(height: 24),
             Text('Bilhetes', style: textos.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Preço 0 = grátis (convite). Lugares vazio = sem limite.',
+              'Preço 0 = grátis (convite). Lugares vazio = sem limite. Os '
+              'lugares contam para o evento todo, em todos os lotes.',
               style: textos.bodySmall?.copyWith(color: cores.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
@@ -423,30 +514,9 @@ class _FormularioState extends ConsumerState<_Formulario> {
                                   : null,
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Expanded(
-                                  child: CampoTexto(
-                                    rotulo: 'Preço (MT)',
-                                    controlador: t.preco,
-                                    teclado: TextInputType.number,
-                                    validador: RegrasEvento.validarPreco,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: CampoTexto(
-                                    rotulo: 'Lugares',
-                                    controlador: t.lotacao,
-                                    teclado: TextInputType.number,
-                                    validador: RegrasEvento.validarLotacao,
-                                    formatadores: <TextInputFormatter>[
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                              ],
+                            _PrecosELugares(
+                              tipo: t,
+                              loteAtual: _numeroLotes > 1 ? _loteAtual : null,
                             ),
                           ],
                         ),
@@ -466,8 +536,10 @@ class _FormularioState extends ConsumerState<_Formulario> {
                 ),
               ),
             TextButton.icon(
-              onPressed: () =>
-                  setState(() => _tipos.add(_LinhaTipo(null)..nome.text = '')),
+              onPressed: () => setState(
+                () =>
+                    _tipos.add(_LinhaTipo(null, _numeroLotes)..nome.text = ''),
+              ),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Acrescentar tipo de bilhete'),
             ),
@@ -490,6 +562,66 @@ class _FormularioState extends ConsumerState<_Formulario> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Os preços de um tipo (um por lote) e os lugares, dois por linha.
+class _PrecosELugares extends StatelessWidget {
+  const _PrecosELugares({required this.tipo, required this.loteAtual});
+
+  final _LinhaTipo tipo;
+
+  /// `null` = um só preço.
+  final int? loteAtual;
+
+  @override
+  Widget build(BuildContext context) {
+    final int? atual = loteAtual;
+    final List<Widget> campos = <Widget>[
+      for (int i = 0; i < tipo.precos.length; i++)
+        CampoTexto(
+          rotulo: atual == null
+              ? 'Preço (MT)'
+              : '${Evento.nomeLote(i + 1)}${i + 1 == atual ? ' · à venda' : ''}',
+          controlador: tipo.precos[i],
+          sufixo: atual == null
+              ? null
+              : const Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Text('MT'),
+                ),
+          teclado: TextInputType.number,
+          validador: RegrasEvento.validarPreco,
+        ),
+      CampoTexto(
+        rotulo: 'Lugares',
+        controlador: tipo.lotacao,
+        teclado: TextInputType.number,
+        validador: RegrasEvento.validarLotacao,
+        formatadores: <TextInputFormatter>[
+          FilteringTextInputFormatter.digitsOnly,
+        ],
+      ),
+    ];
+    return Column(
+      children: <Widget>[
+        for (int i = 0; i < campos.length; i += 2) ...<Widget>[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: campos[i]),
+              const SizedBox(width: 8),
+              Expanded(
+                child: i + 1 < campos.length
+                    ? campos[i + 1]
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

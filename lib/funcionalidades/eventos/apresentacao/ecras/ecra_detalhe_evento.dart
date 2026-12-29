@@ -124,6 +124,15 @@ class _Detalhe extends ConsumerWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
+                if (evento.temLotes) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    _textoLote(evento),
+                    style: textos.bodyMedium?.copyWith(
+                      color: cores.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (evento.tipos.isEmpty)
                   Text(
@@ -241,4 +250,14 @@ class _Linha extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "À venda: 1.º lote. No próximo lote os preços sobem."
+String _textoLote(Evento evento) {
+  final String atual = 'À venda: ${Evento.nomeLote(evento.loteAtual)}.';
+  final int proximo = evento.loteAtual + 1;
+  final bool sobem =
+      proximo <= evento.numeroLotes &&
+      evento.tipos.any((TipoBilhete t) => t.precoNoLote(proximo) > t.precoMt);
+  return sobem ? '$atual No próximo lote os preços sobem.' : atual;
 }

@@ -70,6 +70,21 @@ abstract final class RegrasEvento {
     if (evento.tipos.isEmpty) {
       return 'Acrescenta pelo menos um tipo de bilhete.';
     }
+    if (evento.numeroLotes < 1 || evento.numeroLotes > Evento.maximoLotes) {
+      return 'Um evento pode ter de 1 a ${Evento.maximoLotes} lotes.';
+    }
+    if (evento.loteAtual > evento.numeroLotes) {
+      return 'O lote à venda tem de continuar a existir. Muda de lote '
+          'primeiro, no painel do evento.';
+    }
+    for (final TipoBilhete t in evento.tipos) {
+      if (evento.temLotes && t.precosLotes.length != evento.numeroLotes) {
+        return 'Escreve o preço de "${t.nome}" em todos os lotes.';
+      }
+      if (t.precosLotes.any((double p) => p < 0)) {
+        return 'Os preços não podem ser negativos.';
+      }
+    }
     return null;
   }
 

@@ -115,6 +115,18 @@ class ControladorGestaoEventos extends AutoDisposeNotifier<void> {
     );
   }
 
+  Future<String?> mudarLote(Evento evento, int lote) {
+    if (lote < 1 || lote > evento.numeroLotes) {
+      return Future<String?>.value(
+        'Esse lote não existe. Acrescenta-o em "Editar evento".',
+      );
+    }
+    return _executar(
+      () => _repositorio.mudarLote(evento.id, lote),
+      eventoId: evento.id,
+    );
+  }
+
   Future<String?> decidirPagamento(
     PagamentoPorConfirmar pagamento, {
     required bool aprovar,

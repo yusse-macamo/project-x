@@ -63,6 +63,43 @@ class _EcraAdminEventoState extends ConsumerState<EcraAdminEvento> {
     );
   }
 
+  Future<void> _mudarLote(Evento evento) async {
+    final int? lote = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext contexto) => _FolhaLotes(evento: evento),
+    );
+    if (lote == null || lote == evento.loteAtual || !mounted) {
+      return;
+    }
+    final String precos = evento.tipos
+        .map(
+          (TipoBilhete t) => '${t.nome} passa a ${_preco(t.precoNoLote(lote))}',
+        )
+        .join(', ');
+    final bool confirmado = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Passar ao ${Evento.nomeLote(lote)}?',
+      mensagem:
+          '$precos. As compras já feitas, e as que estão à espera de '
+          'pagamento, ficam com o preço antigo.',
+      rotuloConfirmar: 'Passar ao ${Evento.nomeLote(lote)}',
+      rotuloCancelar: 'Voltar',
+    );
+    if (!confirmado || !mounted) {
+      return;
+    }
+    setState(() => _aMudar = true);
+    final String? erro = await ref
+        .read(controladorGestaoEventosProvider.notifier)
+        .mudarLote(evento, lote);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _aMudar = false);
+    mostrarAviso(context, erro ?? 'À venda: ${Evento.nomeLote(lote)}.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<Evento> evento = ref.watch(
@@ -114,10 +151,47 @@ class _EcraAdminEventoState extends ConsumerState<EcraAdminEvento> {
         const SizedBox(height: 8),
         for (final TipoBilhete t in e.tipos)
           Text(
-            '• ${t.nome}: ${t.gratis ? 'grátis' : formatarMt(t.precoMt)}'
+            '• ${t.nome}: ${_preco(t.precoMt)}'
             '${t.lotacao == null ? '' : ' · ${t.lotacao} lugares'}',
             style: textos.bodyMedium,
           ),
+        if (e.temLotes) ...<Widget>[
+          const SizedBox(height: 24),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Lotes de preço', style: textos.labelLarge),
+                  const SizedBox(height: 4),
+                  Text(
+                    'À venda: ${Evento.nomeLote(e.loteAtual)} '
+                    'de ${e.numeroLotes}',
+                    style: textos.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    e.loteAtual < e.numeroLotes
+                        ? 'Quando quiseres subir os preços, passa ao '
+                              '${Evento.nomeLote(e.loteAtual + 1)}.'
+                        : 'É o último lote.',
+                    style: textos.bodySmall?.copyWith(
+                      color: cores.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  BotaoSecundario(
+                    texto: 'Mudar de lote',
+                    aCarregar: _aMudar,
+                    aoPremir: () => _mudarLote(e),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 32),
         switch (e.estado) {
           EstadoEvento.rascunho => BotaoPrincipal(
@@ -194,6 +268,61 @@ class _EcraAdminEventoState extends ConsumerState<EcraAdminEvento> {
           ),
         ],
       ],
+    );
+  }
+}
+
+String _preco(double preco) => preco == 0 ? 'grátis' : formatarMt(preco);
+
+/// Os lotes com os preços de cada tipo; devolve o lote escolhido.
+class _FolhaLotes extends StatelessWidget {
+  const _FolhaLotes({required this.evento});
+
+  final Evento evento;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textos = Theme.of(context).textTheme;
+    final ColorScheme cores = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        children: <Widget>[
+          Text('Que lote está à venda?', style: textos.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            'Os clientes passam a pagar os preços do lote que escolheres.',
+            style: textos.bodyMedium?.copyWith(color: cores.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          for (int lote = 1; lote <= evento.numeroLotes; lote++)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              color: lote == evento.loteAtual ? cores.secondaryContainer : null,
+              child: ListTile(
+                title: Text(Evento.nomeLote(lote)),
+                subtitle: Text(
+                  evento.tipos
+                      .map(
+                        (TipoBilhete t) =>
+                            '${t.nome} ${_preco(t.precoNoLote(lote))}',
+                      )
+                      .join(' · '),
+                ),
+                trailing: lote == evento.loteAtual
+                    ? Text(
+                        'À venda',
+                        style: textos.labelLarge?.copyWith(
+                          color: cores.onSecondaryContainer,
+                        ),
+                      )
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).pop(lote),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

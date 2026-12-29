@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:project_x/funcionalidades/eventos/apresentacao/controladores/controlador_gestao_eventos.dart';
+import 'package:project_x/funcionalidades/eventos/dominio/evento.dart';
 import 'package:project_x/funcionalidades/eventos/dominio/gestao_eventos.dart';
 import 'package:project_x/nucleo/tema/cores_app.dart';
 import 'package:project_x/nucleo/tema/tema_app.dart';
@@ -117,6 +118,8 @@ class _Corpo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final RelatorioEvento r = relatorio;
+    // Só vale a pena dividir quando houve vendas fora do 1.º lote.
+    final bool porLote = r.vendasPorLote.any((VendaPorLote v) => v.lote > 1);
     final TextTheme textos = Theme.of(context).textTheme;
     final ColorScheme cores = Theme.of(context).colorScheme;
     return ListView(
@@ -168,6 +171,14 @@ class _Corpo extends StatelessWidget {
         ),
         const SizedBox(height: 32),
         Text('Por tipo de bilhete', style: textos.titleMedium),
+        if (porLote) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            'O preço é o do lote à venda agora. As vendas de cada lote '
+            'ficam com o preço desse lote.',
+            style: textos.bodySmall?.copyWith(color: cores.onSurfaceVariant),
+          ),
+        ],
         const SizedBox(height: 12),
         for (final LinhaRelatorio l in r.linhas)
           Card(
@@ -183,6 +194,14 @@ class _Corpo extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _Linha('Vendidos na app', '${l.vendidosApp}'),
+                  if (porLote)
+                    for (final VendaPorLote v in r.vendasPorLote.where(
+                      (VendaPorLote v) => v.tipoNome == l.tipoNome,
+                    ))
+                      _Linha(
+                        '   no ${Evento.nomeLote(v.lote)}',
+                        '${v.vendidos} · ${formatarMt(v.recebido)}',
+                      ),
                   _Linha('Recebido', formatarMt(l.recebidoApp)),
                   _Linha('Comissão (app)', formatarMt(l.comissaoApp)),
                   _Linha(

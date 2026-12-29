@@ -23,18 +23,33 @@ class TipoBilhete {
     required this.precoMt,
     this.lotacao,
     this.ordem = 0,
+    this.precosLotes = const <double>[],
   });
 
   /// Vazio num tipo novo ainda não guardado.
   final String id;
   final String nome;
+
+  /// O preço do lote que está à venda (é este que se cobra).
   final double precoMt;
+
+  /// O preço em cada lote, do 1.º ao último. Vazio = um só preço,
+  /// [precoMt].
+  final List<double> precosLotes;
 
   /// `null` = sem limite.
   final int? lotacao;
   final int ordem;
 
   bool get gratis => precoMt == 0;
+
+  /// O preço no [lote] (1 = 1.º lote). Um lote que falte usa o último.
+  double precoNoLote(int lote) {
+    if (precosLotes.isEmpty) {
+      return precoMt;
+    }
+    return precosLotes[lote.clamp(1, precosLotes.length) - 1];
+  }
 
   TipoBilhete copiarCom({
     String? id,
@@ -43,6 +58,7 @@ class TipoBilhete {
     int? lotacao,
     bool semLotacao = false,
     int? ordem,
+    List<double>? precosLotes,
   }) {
     return TipoBilhete(
       id: id ?? this.id,
@@ -50,6 +66,7 @@ class TipoBilhete {
       precoMt: precoMt ?? this.precoMt,
       lotacao: semLotacao ? null : (lotacao ?? this.lotacao),
       ordem: ordem ?? this.ordem,
+      precosLotes: precosLotes ?? this.precosLotes,
     );
   }
 }
@@ -71,7 +88,15 @@ class Evento {
     this.taxaPagaPeloCliente = false,
     this.estado = EstadoEvento.rascunho,
     this.tipos = const <TipoBilhete>[],
+    this.numeroLotes = 1,
+    this.loteAtual = 1,
   });
+
+  /// Até quantos lotes de preço um evento pode ter (o mesmo que o servidor).
+  static const int maximoLotes = 5;
+
+  /// "1.º lote", "2.º lote"…
+  static String nomeLote(int lote) => '$lote.º lote';
 
   /// Um evento sem fim marcado conta como terminado 6 horas depois do
   /// início (o mesmo que o servidor usa para parar as vendas).
@@ -96,6 +121,27 @@ class Evento {
   final bool taxaPagaPeloCliente;
   final EstadoEvento estado;
   final List<TipoBilhete> tipos;
+
+  /// Quantos lotes de preço o evento tem (1 = preço único).
+  final int numeroLotes;
+
+  /// O lote à venda agora. Só um admin o muda, à mão.
+  final int loteAtual;
+
+  bool get temLotes => numeroLotes > 1;
+
+  /// O mesmo evento com [lote] à venda: cada tipo passa a custar o preço
+  /// desse lote.
+  Evento noLote(int lote) {
+    final int escolhido = lote.clamp(1, numeroLotes);
+    return copiarCom(
+      loteAtual: escolhido,
+      tipos: <TipoBilhete>[
+        for (final TipoBilhete t in tipos)
+          t.copiarCom(precoMt: t.precoNoLote(escolhido)),
+      ],
+    );
+  }
 
   DateTime get fimEfetivo => fim ?? inicio.add(duracaoPorOmissao);
 
@@ -159,6 +205,8 @@ class Evento {
     bool? taxaPagaPeloCliente,
     EstadoEvento? estado,
     List<TipoBilhete>? tipos,
+    int? numeroLotes,
+    int? loteAtual,
   }) {
     return Evento(
       id: id ?? this.id,
@@ -176,6 +224,8 @@ class Evento {
       taxaPagaPeloCliente: taxaPagaPeloCliente ?? this.taxaPagaPeloCliente,
       estado: estado ?? this.estado,
       tipos: tipos ?? this.tipos,
+      numeroLotes: numeroLotes ?? this.numeroLotes,
+      loteAtual: loteAtual ?? this.loteAtual,
     );
   }
 }

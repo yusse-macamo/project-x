@@ -34,12 +34,21 @@ class _BilheteGuardado {
 }
 
 class _LoteGuardado {
-  _LoteGuardado(this.id, this.eventoId, this.tipoId, this.quantidade);
+  _LoteGuardado(
+    this.id,
+    this.eventoId,
+    this.tipoId,
+    this.quantidade,
+    this.precoMt,
+  );
 
   final String id;
   final String eventoId;
   final String tipoId;
   final int quantidade;
+
+  /// O preço do tipo quando o lote foi gerado (conta para a comissão).
+  final double precoMt;
   final DateTime criadoEm = DateTime.now();
 }
 
@@ -73,14 +82,21 @@ class DadosEventosSimulados {
         organizadorTelefone: '841234567',
         comissaoPercentual: 10,
         estado: EstadoEvento.publicado,
+        numeroLotes: 2,
         tipos: const <TipoBilhete>[
-          TipoBilhete(id: 'tipo-m-normal', nome: 'Normal', precoMt: 300),
+          TipoBilhete(
+            id: 'tipo-m-normal',
+            nome: 'Normal',
+            precoMt: 300,
+            precosLotes: <double>[300, 400],
+          ),
           TipoBilhete(
             id: 'tipo-m-vip',
             nome: 'VIP',
             precoMt: 800,
             lotacao: 40,
             ordem: 1,
+            precosLotes: <double>[800, 1000],
           ),
         ],
       ),
@@ -211,6 +227,7 @@ class DadosEventosSimulados {
   }
 
   final Map<String, String> _tipoDaEncomenda = <String, String>{};
+  final Map<String, int> _loteDaEncomenda = <String, int>{};
 
   void _garantirLugares(TipoBilhete tipo, int quantidade) {
     final int? lotacao = tipo.lotacao;
@@ -306,6 +323,7 @@ class DadosEventosSimulados {
     final DateTime agora = DateTime.now();
     final String id = _novoId('encomenda');
     _tipoDaEncomenda[id] = tipo.id;
+    _loteDaEncomenda[id] = ev.loteAtual;
     EncomendaBilhetes nova = EncomendaBilhetes(
       id: id,
       eventoId: ev.id,
@@ -437,24 +455,38 @@ class DadosEventosSimulados {
         );
       }
     }
-    final Evento guardado = evento.copiarCom(
-      id: id,
-      estado: antigo?.estado ?? EstadoEvento.rascunho,
-      cartazCaminho: cartazLocal ?? antigo?.cartazCaminho,
-      cartazUrl: cartazLocal ?? antigo?.cartazUrl,
-      tipos: <TipoBilhete>[
-        for (int i = 0; i < evento.tipos.length; i++)
-          evento.tipos[i].copiarCom(
-            id: evento.tipos[i].id.isEmpty
-                ? _novoId('tipo')
-                : evento.tipos[i].id,
-            ordem: i,
-          ),
-      ],
-    );
+    final Evento guardado = evento
+        .copiarCom(
+          id: id,
+          estado: antigo?.estado ?? EstadoEvento.rascunho,
+          cartazCaminho: cartazLocal ?? antigo?.cartazCaminho,
+          cartazUrl: cartazLocal ?? antigo?.cartazUrl,
+          tipos: <TipoBilhete>[
+            for (int i = 0; i < evento.tipos.length; i++)
+              evento.tipos[i].copiarCom(
+                id: evento.tipos[i].id.isEmpty
+                    ? _novoId('tipo')
+                    : evento.tipos[i].id,
+                ordem: i,
+              ),
+          ],
+        )
+        .noLote(antigo?.loteAtual ?? evento.loteAtual);
     _eventos.removeWhere((Evento e) => e.id == id);
     _eventos.add(guardado);
     return guardado;
+  }
+
+  void mudarLote(String id, int lote) {
+    final Evento e = _evento(id);
+    if (lote < 1 || lote > e.numeroLotes) {
+      throw const ExcecaoEventos(
+        'Esse lote não existe. Acrescenta-o em "Editar evento".',
+      );
+    }
+    _eventos
+      ..remove(e)
+      ..add(e.noLote(lote));
   }
 
   void mudarEstado(String id, EstadoEvento estado) {
@@ -546,6 +578,7 @@ class DadosEventosSimulados {
       t.evento.id,
       tipoId,
       quantidade,
+      t.tipo.precoMt,
     );
     _lotes.add(lote);
     for (int i = 0; i < quantidade; i++) {
@@ -606,10 +639,15 @@ class DadosEventosSimulados {
           ),
           papelGerados: papel.length,
           papelUsados: papelUsados,
-          comissaoPapel:
-              (t.precoMt * ev.comissaoPercentual).roundToDouble() /
-              100 *
-              papelUsados,
+          comissaoPapel: papel
+              .where((_BilheteGuardado b) => b.estado == EstadoBilhete.usado)
+              .fold(0, (double s, _BilheteGuardado b) {
+                final double preco = _lotes
+                    .firstWhere((_LoteGuardado l) => l.id == b.loteId)
+                    .precoMt;
+                return s +
+                    (preco * ev.comissaoPercentual).roundToDouble() / 100;
+              }),
           entradas: _bilhetes
               .where(
                 (_BilheteGuardado b) =>
@@ -619,7 +657,35 @@ class DadosEventosSimulados {
         ),
       );
     }
+    final List<VendaPorLote> porLote = <VendaPorLote>[];
+    for (final TipoBilhete t in ev.tipos) {
+      for (int lote = 1; lote <= ev.numeroLotes; lote++) {
+        final Iterable<EncomendaBilhetes> pagas = _encomendas.where(
+          (EncomendaBilhetes e) =>
+              _tipoDaEncomenda[e.id] == t.id &&
+              (_loteDaEncomenda[e.id] ?? 1) == lote &&
+              e.estado == EstadoEncomenda.paga,
+        );
+        if (pagas.isNotEmpty) {
+          porLote.add(
+            VendaPorLote(
+              tipoNome: t.nome,
+              lote: lote,
+              vendidos: pagas.fold(
+                0,
+                (int s, EncomendaBilhetes e) => s + e.quantidade,
+              ),
+              recebido: pagas.fold(
+                0,
+                (double s, EncomendaBilhetes e) => s + e.total,
+              ),
+            ),
+          );
+        }
+      }
+    }
     return RelatorioEvento(
+      vendasPorLote: porLote,
       linhas: linhas,
       pagamentos: List<PagamentoAoOrganizador>.of(
         _pagamentos[eventoId] ?? const <PagamentoAoOrganizador>[],
@@ -947,6 +1013,12 @@ class RepositorioGestaoEventosSimulado implements RepositorioGestaoEventos {
   Future<void> mudarEstado(String eventoId, EstadoEvento estado) async {
     await _dados.esperar();
     _dados.mudarEstado(eventoId, estado);
+  }
+
+  @override
+  Future<void> mudarLote(String eventoId, int lote) async {
+    await _dados.esperar();
+    _dados.mudarLote(eventoId, lote);
   }
 
   @override

@@ -44,6 +44,9 @@ abstract interface class RepositorioGestaoEventos {
   /// o caminho de uma imagem nova escolhida no telemóvel/browser.
   Future<Evento> guardarEvento(Evento evento, {String? cartazLocal});
   Future<void> mudarEstado(String eventoId, EstadoEvento estado);
+
+  /// Passa o evento inteiro ao [lote] (1 = 1.º lote): os preços mudam logo.
+  Future<void> mudarLote(String eventoId, int lote);
   Future<List<PagamentoPorConfirmar>> pagamentosPorConfirmar();
   Future<void> decidirPagamento({
     required String encomendaId,

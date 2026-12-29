@@ -976,3 +976,48 @@ Cloudflare por omissão: `allwithus` → `https://allwithus.pages.dev`.
 Android (`nomeApp`) e o iOS (`CFBundleDisplayName`) passaram a "All with us".
 Os ids (`mz.rota.*`) não mudaram. Ainda não publicado: faltam os segredos no
 GitHub e o push para `main`.
+
+Lotes de preço nos eventos (pedido explícito, 30/12/2026). O evento tem
+1.º, 2.º… lote (até 5, `Evento.numeroLotes`); cada tipo tem um preço por lote
+(`TipoBilhete.precosLotes`, vazio = preço único) e o evento inteiro passa de
+lote **só à mão**, por um admin (`Evento.loteAtual`; decisão do utilizador).
+`TipoBilhete.precoMt` é sempre o preço do lote à venda, por isso compra,
+desconto de grupo e comissão não mudaram. Editar evento: secção "Lotes"
+("Acrescentar N.º lote" copia os preços do anterior; o lote à venda não se
+tira) e um campo de preço por lote em cada tipo. Painel do evento: cartão
+"Lotes de preço" → "Mudar de lote" (folha com os preços de cada lote +
+confirmação; pode voltar atrás). Cliente: "Desde … · 2.º lote" na lista e
+"À venda: 2.º lote." no evento (mais "No próximo lote os preços sobem." se
+for o caso). A lotação continua por tipo, para todos os lotes. Compras já
+feitas ou por pagar mantêm o preço. Relatório: vendas por lote quando houve
+vendas fora do 1.º. Simulado: a Noite de Marrabenta tem 2 lotes.
+Migração `20261230000012_lotes.sql` (`eventos.numero_lotes`/`lote_atual`,
+`tipos_bilhete.precos_lotes`, `encomendas_bilhetes.lote`,
+`lotes_papel.preco_mt` para a comissão do papel não mudar com o lote,
+gatilhos que acertam `preco_mt`, RPCs `mudar_lote` e `vendas_por_lote`,
+`relatorio_evento` atualizada) — validada no PGlite com a 000009–000011
+(21 testes) — **por aplicar**, depois da 000011. Sem ela, os eventos de
+preço único continuam a gravar-se (a app só manda os campos dos lotes
+quando há lotes) e o relatório aparece sem a divisão por lote.
+
+Registo fiável para muitas pessoas (pedido explícito, 30/12/2026). O que
+travava: o servidor de email incluído no Supabase só entrega à equipa do
+projeto e poucos por hora — decisão do utilizador: **SMTP próprio com o
+Brevo** (configurado no painel: Authentication → Emails → SMTP; depois
+subir o limite de emails em Authentication → Rate Limits). Na app:
+`signUp` deteta o email já registado (com confirmação ligada o Supabase
+devolve um utilizador sem `identities` e não envia nada) e diz para entrar
+ou pedir senha nova; entrar sem ter confirmado lança
+`ExcecaoEmailPorConfirmar`, que mostra o aviso de confirmar; o aviso tem
+"Reenviar email" (`reenviarConfirmacao`, `auth.resend`), com espera de 60 s;
+todos os pedidos de autenticação ao Supabase desistem aos 30 s com a
+mensagem de ligação; `criarConta`/`entrar` ignoram um segundo toque; nome
+com espaços repetidos limpo e máximo de 80 (`Validadores.validarNome`, o
+mesmo limite do perfil). "Ainda não tens conta?"/"Já tens conta?" passaram a
+`Wrap` (não cabiam com letra grande). Migração
+`20261230000013_registo.sql`: o gatilho `criar_perfil` grava logo o nome, a
+cidade (coluna nova `perfis.cidade`) e o papel `passageiro` a partir dos
+dados do registo, e nunca falha (valores estranhos ficam vazios; em último
+caso cria um perfil vazio) — antes, quem confirmava o email ficava sem nome
+no perfil; preenche também as contas que já existem. Validada no PGlite
+(13 casos, incluindo 100 registos seguidos) — **por aplicar**.

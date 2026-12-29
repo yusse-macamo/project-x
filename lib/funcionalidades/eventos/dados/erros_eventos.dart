@@ -31,6 +31,8 @@ const Map<String, String> _errosEventos = <String, String>{
   'conta_inexistente':
       'Não existe nenhuma conta com esse email. A pessoa '
       'tem de criar conta primeiro.',
+  'lote_inexistente': 'Esse lote não existe. Acrescenta-o em "Editar evento".',
+  'evento_inexistente': 'Este evento já não existe. Atualiza a lista.',
   'sem_permissao': 'Não tens permissão para fazer isto.',
   'sem_sessao': 'A tua sessão terminou. Entra de novo.',
 };

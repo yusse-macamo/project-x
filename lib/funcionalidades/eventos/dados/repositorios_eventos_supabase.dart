@@ -41,6 +41,12 @@ Evento _evento(SupabaseClient cliente, Map<String, dynamic> linha) {
             precoMt: _numero(tipo['preco_mt']),
             lotacao: tipo['lotacao'] as int?,
             ordem: (tipo['ordem'] as int?) ?? 0,
+            precosLotes: <double>[
+              for (final Object? p
+                  in (tipo['precos_lotes'] as List<dynamic>?) ??
+                      const <dynamic>[])
+                _numero(p),
+            ],
           );
         }).toList()
         ..sort((TipoBilhete a, TipoBilhete b) => a.ordem.compareTo(b.ordem));
@@ -63,6 +69,8 @@ Evento _evento(SupabaseClient cliente, Map<String, dynamic> linha) {
     taxaPagaPeloCliente: (linha['taxa_paga_pelo_cliente'] as bool?) ?? false,
     estado: EstadoEvento.deCodigo(linha['estado']),
     tipos: tipos,
+    numeroLotes: (linha['numero_lotes'] as int?) ?? 1,
+    loteAtual: (linha['lote_atual'] as int?) ?? 1,
   );
 }
 
@@ -330,6 +338,14 @@ class RepositorioGestaoEventosSupabase implements RepositorioGestaoEventos {
         'comissao_percentual': evento.comissaoPercentual,
         'taxa_paga_pelo_cliente': evento.taxaPagaPeloCliente,
       };
+      // Os lotes só vão quando existem, para um evento de preço único
+      // continuar a gravar-se num servidor ainda sem a migração 000012.
+      final bool comLotes =
+          evento.temLotes ||
+          evento.tipos.any((TipoBilhete t) => t.precosLotes.isNotEmpty);
+      if (comLotes) {
+        dados['numero_lotes'] = evento.numeroLotes;
+      }
       String id = evento.id;
       if (id.isEmpty) {
         final Map<String, dynamic> criado = await _cliente
@@ -380,6 +396,10 @@ class RepositorioGestaoEventosSupabase implements RepositorioGestaoEventos {
           'preco_mt': tipo.precoMt,
           'lotacao': tipo.lotacao,
           'ordem': i,
+          if (comLotes)
+            'precos_lotes': tipo.precosLotes.isEmpty
+                ? <double>[tipo.precoMt]
+                : tipo.precosLotes,
         };
         if (tipo.id.isEmpty) {
           await _cliente.from('tipos_bilhete').insert(dadosTipo);
@@ -397,6 +417,17 @@ class RepositorioGestaoEventosSupabase implements RepositorioGestaoEventos {
           .single();
       return _evento(_cliente, guardado);
     }, porOmissao: 'Não foi possível guardar o evento. Tenta de novo.');
+  }
+
+  @override
+  Future<void> mudarLote(String eventoId, int lote) {
+    return _protegido(
+      () => _cliente.rpc<Object?>(
+        'mudar_lote',
+        params: <String, Object?>{'evento': eventoId, 'lote': lote},
+      ),
+      porOmissao: 'Não foi possível mudar de lote. Tenta de novo.',
+    );
   }
 
   @override
@@ -553,7 +584,26 @@ class RepositorioGestaoEventosSupabase implements RepositorioGestaoEventos {
           .select('valor, nota, criado_em')
           .eq('evento_id', eventoId)
           .order('criado_em', ascending: false);
+      List<VendaPorLote> porLote = const <VendaPorLote>[];
+      try {
+        final List<dynamic> vendas = await _cliente.rpc<List<dynamic>>(
+          'vendas_por_lote',
+          params: <String, Object?>{'evento': eventoId},
+        );
+        porLote = vendas.map((dynamic linha) {
+          final Map<String, dynamic> l = linha as Map<String, dynamic>;
+          return VendaPorLote(
+            tipoNome: l['tipo_nome'] as String,
+            lote: l['lote'] as int,
+            vendidos: l['vendidos'] as int,
+            recebido: _numero(l['recebido']),
+          );
+        }).toList();
+      } on PostgrestException {
+        // Sem a migração 000012 o relatório mostra-se sem a divisão por lote.
+      }
       return RelatorioEvento(
+        vendasPorLote: porLote,
         linhas: linhas.map((dynamic linha) {
           final Map<String, dynamic> l = linha as Map<String, dynamic>;
           return LinhaRelatorio(
