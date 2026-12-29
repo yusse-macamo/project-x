@@ -36,8 +36,7 @@ Future<bool> confirmarTerminarSessao(BuildContext context) {
     context,
     titulo: 'Terminar sessão?',
     mensagem:
-        'Para voltar a entrar, vais precisar de um novo código enviado '
-        'para o teu número.',
+        'Para voltar a entrar, vais precisar do teu email e da tua senha.',
     rotuloConfirmar: 'Terminar sessão',
   );
 }

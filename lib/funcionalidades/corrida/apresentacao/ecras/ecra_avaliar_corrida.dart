@@ -182,8 +182,11 @@ class _EcraAvaliarCorridaState extends ConsumerState<EcraAvaliarCorrida> {
                     ),
                   ),
                   Text(
-                    'Colete nº ${corrida.motoqueiro.numeroColete} · '
-                    '${corrida.motoqueiro.matricula}',
+                    corrida.motoqueiro.numeroColete == null
+                        ? '${corrida.motoqueiro.descricaoVeiculo} · '
+                              '${corrida.motoqueiro.matricula}'
+                        : 'Colete nº ${corrida.motoqueiro.numeroColete} · '
+                              '${corrida.motoqueiro.matricula}',
                     style: textos.bodyMedium?.copyWith(
                       color: cores.onSurfaceVariant,
                     ),

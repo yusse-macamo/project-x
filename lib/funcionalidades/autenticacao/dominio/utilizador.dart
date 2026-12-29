@@ -1,4 +1,10 @@
+import 'package:project_x/funcionalidades/autenticacao/dominio/cidade.dart';
+
 enum TipoUtilizador { passageiro, motoqueiro }
+
+/// Decidido só no servidor (tabela `administradores`). Na app serve apenas
+/// para mostrar o painel; cada ação volta a ser verificada lá.
+enum PapelAdministracao { administrador, master }
 
 class Utilizador {
   const Utilizador({
@@ -7,6 +13,9 @@ class Utilizador {
     this.tipo,
     this.nome,
     this.urlFoto,
+    this.email,
+    this.cidade,
+    this.administracao,
   });
 
   final String id;
@@ -17,6 +26,12 @@ class Utilizador {
   final TipoUtilizador? tipo;
   final String? nome;
   final String? urlFoto;
+  final String? email;
+  final Cidade? cidade;
+  final PapelAdministracao? administracao;
+
+  bool get ehAdministrador => administracao != null;
+  bool get ehMaster => administracao == PapelAdministracao.master;
 
   bool get perfilCompleto => (nome?.length ?? 0) >= 3;
 
@@ -34,6 +49,9 @@ class Utilizador {
     TipoUtilizador? tipo,
     String? nome,
     String? urlFoto,
+    String? email,
+    Cidade? cidade,
+    PapelAdministracao? administracao,
   }) {
     return Utilizador(
       id: id ?? this.id,
@@ -41,6 +59,9 @@ class Utilizador {
       tipo: tipo ?? this.tipo,
       nome: nome ?? this.nome,
       urlFoto: urlFoto ?? this.urlFoto,
+      email: email ?? this.email,
+      cidade: cidade ?? this.cidade,
+      administracao: administracao ?? this.administracao,
     );
   }
 }

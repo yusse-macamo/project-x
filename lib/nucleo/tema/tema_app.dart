@@ -13,8 +13,9 @@ abstract final class TemaApp {
 
     final ColorScheme esquemaCores = ColorScheme(
       brightness: brilho,
-      primary: CoresApp.primaria,
-      onPrimary: CoresApp.onPrimaria,
+      // No escuro, o marinho desaparece no fundo: os botões passam a dourado.
+      primary: ehClaro ? CoresApp.primaria : CoresApp.destaque,
+      onPrimary: ehClaro ? CoresApp.onPrimaria : CoresApp.onDestaque,
       primaryContainer: ehClaro
           ? CoresApp.primariaClara
           : CoresApp.primariaEscura,
@@ -104,8 +105,8 @@ abstract final class TemaApp {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(56),
-          backgroundColor: CoresApp.primaria,
-          foregroundColor: CoresApp.onPrimaria,
+          backgroundColor: esquemaCores.primary,
+          foregroundColor: esquemaCores.onPrimary,
           textStyle: const TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: 16,
@@ -139,7 +140,7 @@ abstract final class TemaApp {
         iconTheme: WidgetStateProperty.resolveWith(
           (Set<WidgetState> estados) => IconThemeData(
             color: estados.contains(WidgetState.selected)
-                ? CoresApp.primaria
+                ? esquemaCores.primary
                 : esquemaCores.onSurfaceVariant,
           ),
         ),
@@ -148,7 +149,7 @@ abstract final class TemaApp {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: estados.contains(WidgetState.selected)
-                ? CoresApp.primaria
+                ? esquemaCores.primary
                 : esquemaCores.onSurfaceVariant,
           ),
         ),

@@ -10,7 +10,6 @@ import 'package:project_x/nucleo/constantes/padrao_capulana.dart';
 import 'package:project_x/nucleo/tema/cores_app.dart';
 import 'package:project_x/nucleo/tema/tema_app.dart';
 import 'package:project_x/nucleo/utilitarios/formatadores.dart';
-import 'package:project_x/partilhado/widgets/botao_principal.dart';
 import 'package:project_x/partilhado/widgets/dialogo_confirmacao.dart';
 import 'package:project_x/partilhado/widgets/elementos_rota.dart';
 import 'package:project_x/partilhado/widgets/faixa_capulana.dart';
@@ -73,7 +72,7 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
       child: Scaffold(
         body: LayoutMapaFolha(
           fracaoMapa: 0.32,
-          faixa: 'O mota já vem',
+          faixa: 'O motorista já vem',
           mapa: MapaRota(
             centro: corrida.pedido.origem,
             zoom: 15.5,
@@ -116,14 +115,16 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           const Text(
-                            'O mais perto de ti',
+                            'A caminho de ti',
                             style: TextStyle(
                               color: CoresApp.creme,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
-                            'Saiu da ${motoqueiro.praca}',
+                            motoqueiro.praca == null
+                                ? motoqueiro.descricaoVeiculo
+                                : 'Saiu da ${motoqueiro.praca}',
                             style: const TextStyle(
                               color: CoresApp.creme,
                               fontSize: 12,
@@ -222,7 +223,7 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${formatarAvaliacao(motoqueiro.avaliacao)} · '
+                              '${motoqueiro.avaliacao == null ? 'Novo' : formatarAvaliacao(motoqueiro.avaliacao!)} · '
                               '${motoqueiro.viagens} viagens',
                               style: textos.bodyMedium?.copyWith(
                                 color: cores.onSurfaceVariant,
@@ -258,10 +259,16 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  _Etiqueta(
-                    texto: 'COLETE Nº ${motoqueiro.numeroColete}',
-                    destaque: true,
-                  ),
+                  if (motoqueiro.numeroColete != null)
+                    _Etiqueta(
+                      texto: 'COLETE Nº ${motoqueiro.numeroColete}',
+                      destaque: true,
+                    )
+                  else
+                    _Etiqueta(
+                      texto: motoqueiro.descricaoVeiculo.toUpperCase(),
+                      destaque: true,
+                    ),
                   if (motoqueiro.registadoNaAssociacao)
                     const _Etiqueta(texto: '✓ Registado na associação'),
                   if (motoqueiro.temCapaceteExtra)
@@ -290,7 +297,7 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                             Text('Código para subir', style: textos.labelLarge),
                             const SizedBox(height: 4),
                             Text(
-                              corrida.codigoSubida,
+                              corrida.codigoSubida ?? '····',
                               style: textos.headlineMedium?.copyWith(
                                 letterSpacing: 4,
                               ),
@@ -349,11 +356,17 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                     child: _Acao(
                       icone: Icons.call_outlined,
                       texto: 'Ligar',
-                      aoTocar: () => copiarEAvisar(
-                        context,
-                        motoqueiro.telefone,
-                        'Número copiado. Cola-o no telefone para ligar.',
-                      ),
+                      aoTocar: () {
+                        final String? telefone = motoqueiro.telefone;
+                        if (telefone == null) {
+                          mostrarAviso(
+                            context,
+                            'O número do motorista não está disponível.',
+                          );
+                          return;
+                        }
+                        ligarOuCopiar(context, telefone);
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -372,10 +385,9 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
                     child: _Acao(
                       icone: Icons.share_outlined,
                       texto: 'WhatsApp da família',
-                      aoTocar: () => copiarEAvisar(
+                      aoTocar: () => partilharOuCopiar(
                         context,
                         controlador.textoPartilha(),
-                        'Mensagem copiada. Cola-a no WhatsApp da família.',
                       ),
                     ),
                   ),
@@ -383,28 +395,27 @@ class EcraMotoqueiroACaminho extends ConsumerWidget {
               ),
             ],
           ),
-          rodape: Row(
+          rodape: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(
-                flex: 2,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: CoresApp.terracota,
-                  ),
-                  onPressed: estado.aProcessar
-                      ? null
-                      : () => _cancelar(context, ref),
-                  child: const Text('Cancelar'),
+              Text(
+                'Quando subires, diz o código ao motorista: '
+                'é assim que a viagem começa.',
+                textAlign: TextAlign.center,
+                style: textos.bodySmall?.copyWith(
+                  color: cores.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 3,
-                child: BotaoPrincipal(
-                  texto: 'Já subi',
-                  aCarregar: estado.aProcessar,
-                  aoPremir: controlador.confirmarSubida,
+              const SizedBox(height: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CoresApp.terracota,
                 ),
+                onPressed: estado.aProcessar
+                    ? null
+                    : () => _cancelar(context, ref),
+                child: const Text('Cancelar viagem'),
               ),
             ],
           ),

@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
 
 abstract final class CoresApp {
-  static const Color primaria = Color(0xFF0E7C78);
-  static const Color primariaEscura = Color(0xFF0A5F5C);
-  static const Color primariaClara = Color(0xFFDDF0EC);
+  static const Color primaria = Color(0xFF13296B);
+  static const Color primariaEscura = Color(0xFF0B1E4F);
+  static const Color primariaClara = Color(0xFFE3E9F7);
   static const Color onPrimaria = Color(0xFFFFFFFF);
 
-  static const Color destaque = Color(0xFFF5A81C);
-  static const Color destaqueEscura = Color(0xFF9A6506);
-  static const Color destaqueClara = Color(0xFFFCE9C4);
-  static const Color onDestaque = Color(0xFF141B3D);
+  static const Color destaque = Color(0xFFF0B323);
+  static const Color destaqueEscura = Color(0xFF8F6A08);
+  static const Color destaqueClara = Color(0xFFFCEFC7);
+  static const Color onDestaque = Color(0xFF0B1E4F);
   static const Color amarelo = destaque;
+  static const Color douradoClaro = Color(0xFFFFD76A);
 
-  static const Color marinho = Color(0xFF141B3D);
-  static const Color marinhoClaro = Color(0xFF283260);
+  static const Color marinho = Color(0xFF0B1E4F);
+  static const Color marinhoClaro = Color(0xFF1A3170);
   static const Color terracota = Color(0xFFB8521B);
   static const Color terracotaEscura = Color(0xFF8F3E12);
-  static const Color creme = Color(0xFFFFF6EA);
+  static const Color creme = Color(0xFFF5F7FB);
   static const Color branco = Color(0xFFFFFFFF);
 
   static const Color sos = Color(0xFFC62D1F);
@@ -28,17 +29,17 @@ abstract final class CoresApp {
 
   static const Color fundoClaro = creme;
   static const Color superficieClaro = branco;
-  static const Color superficieAlternativaClaro = Color(0xFFEFE4CE);
+  static const Color superficieAlternativaClaro = Color(0xFFE8ECF5);
   static const Color textoClaro = marinho;
-  static const Color textoSecundarioClaro = Color(0xFF5F5A50);
-  static const Color bordaClaro = Color(0xFFE2D2B0);
+  static const Color textoSecundarioClaro = Color(0xFF5A6478);
+  static const Color bordaClaro = Color(0xFFD3DAE8);
 
-  static const Color fundoEscuro = Color(0xFF0D1229);
+  static const Color fundoEscuro = Color(0xFF060F2E);
   static const Color superficieEscuro = marinho;
-  static const Color superficieAlternativaEscuro = Color(0xFF232B55);
+  static const Color superficieAlternativaEscuro = Color(0xFF162A66);
   static const Color textoEscuro = creme;
-  static const Color textoSecundarioEscuro = Color(0xFFB8B6C4);
-  static const Color bordaEscuro = Color(0xFF3A4475);
+  static const Color textoSecundarioEscuro = Color(0xFFB3BDD6);
+  static const Color bordaEscuro = Color(0xFF2A3F7E);
 
   static const Color capulanaTurquesa = Color(0xFF1FA99A);
   static const Color capulanaLaranja = Color(0xFFD9701E);

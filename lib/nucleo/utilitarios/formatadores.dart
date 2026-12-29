@@ -12,6 +12,44 @@ String formatarHora(DateTime momento) =>
     '${momento.hour.toString().padLeft(2, '0')}:'
     '${momento.minute.toString().padLeft(2, '0')}';
 
+const List<String> _meses = <String>[
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+];
+
+/// "21 nov, 14:05".
+String formatarData(DateTime momento) =>
+    '${momento.day} ${_meses[momento.month - 1]}, ${formatarHora(momento)}';
+
+const List<String> _diasSemana = <String>[
+  'seg',
+  'ter',
+  'qua',
+  'qui',
+  'sex',
+  'sáb',
+  'dom',
+];
+
+/// "sáb, 3 jan · 20:00".
+String formatarDataEvento(DateTime momento) =>
+    '${_diasSemana[momento.weekday - 1]}, ${momento.day} '
+    '${_meses[momento.month - 1]} · ${formatarHora(momento)}';
+
+/// "3 jan 2027".
+String formatarDiaCompleto(DateTime momento) =>
+    '${momento.day} ${_meses[momento.month - 1]} ${momento.year}';
+
 String formatarDuracao(int segundos) =>
     '${segundos ~/ 60}:${(segundos % 60).toString().padLeft(2, '0')}';
 

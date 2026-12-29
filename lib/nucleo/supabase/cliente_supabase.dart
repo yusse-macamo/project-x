@@ -53,15 +53,44 @@ const Map<String, String> _errosNegocio = <String, String>{
   'transicao_invalida':
       'Esta ação já não é possível nesta corrida. Atualiza e tenta de novo.',
   'avaliacao_ja_feita': 'Já avaliaste esta corrida.',
+  'coordenadas_invalidas':
+      'A localização escolhida não é válida. Escolhe outro ponto no mapa.',
+  'destino_demasiado_longe':
+      'Esse destino está longe demais para uma viagem. Escolhe um mais perto.',
+  'sem_permissao': 'Não tens permissão para fazer isto.',
+  'conta_inexistente':
+      'Não existe nenhuma conta com esse email. A pessoa tem de criar conta '
+      'primeiro.',
+  'nao_pode_retirar_se': 'O master não pode retirar-se a si próprio.',
+  'motivo_em_falta':
+      'Escreve o motivo da rejeição para o motorista saber o '
+      'que corrigir.',
+  'demasiados_pedidos':
+      'Fizeste muitos pedidos na última hora. Espera um pouco e tenta de novo.',
+  'veiculo_indisponivel':
+      'Este veículo não está disponível agora. Escolhe outro.',
+  'nota_insuficiente':
+      'Essa nota não chega para o preço. Escolhe uma nota maior.',
+  'demasiadas_tentativas':
+      'Código errado demasiadas vezes. Cancela e pede ao passageiro que '
+      'peça outra viagem.',
 };
+
+/// Prefixo das mensagens que o hook das SMS (`gancho_enviar_sms`) já manda
+/// em português: o Supabase Auth devolve-as tal como estão.
+const String _prefixoMensagemPropria = '[vila_rota] ';
 
 /// Converte qualquer erro do Supabase numa mensagem para o utilizador.
 /// [porOmissao] é usada quando o erro não tem tradução específica.
+/// O pedido não chegou ao servidor (sem rede, tempo esgotado).
+bool ehErroDeLigacao(Object erro) =>
+    erro is SocketException ||
+    erro is http.ClientException ||
+    erro is TimeoutException ||
+    erro is AuthRetryableFetchException;
+
 String traduzirErroSupabase(Object erro, {required String porOmissao}) {
-  if (erro is SocketException ||
-      erro is http.ClientException ||
-      erro is TimeoutException ||
-      erro is AuthRetryableFetchException) {
+  if (ehErroDeLigacao(erro)) {
     return _semLigacao;
   }
   if (erro is PostgrestException) {
@@ -90,10 +119,23 @@ String? _traduzirPostgrest(PostgrestException erro) {
 }
 
 String? _traduzirAuth(AuthException erro) {
+  final int inicio = erro.message.indexOf(_prefixoMensagemPropria);
+  if (inicio >= 0) {
+    return erro.message.substring(inicio + _prefixoMensagemPropria.length);
+  }
+  // Falha do servidor de email do Supabase (sem código próprio).
+  if (erro.message.toLowerCase().contains('error sending')) {
+    return 'Não foi possível enviar o email. Tenta de novo daqui a uns '
+        'minutos.';
+  }
   switch (erro.code) {
-    case 'otp_expired':
     case 'invalid_credentials':
-      return 'Código incorreto ou expirado. Tenta de novo ou pede um novo código.';
+      return 'Email ou senha incorretos. Confirma e tenta de novo.';
+    case 'email_not_confirmed':
+      return 'Ainda não confirmaste o email. Abre o email que te enviámos e '
+          'depois entra.';
+    case 'otp_expired':
+      return 'O link expirou. Pede um novo.';
     case 'over_sms_send_rate_limit':
     case 'over_request_rate_limit':
       return 'Pediste demasiados códigos. Aguarda um minuto e tenta de novo.';
@@ -101,10 +143,27 @@ String? _traduzirAuth(AuthException erro) {
       return 'Não foi possível enviar o SMS. Confirma o número e tenta de novo.';
     case 'phone_provider_disabled':
       return 'O envio de códigos por SMS está desligado. Contacta o suporte.';
+    case 'user_already_exists':
+    case 'email_exists':
+      return 'Já existe uma conta com este email. Entra com a tua senha.';
+    case 'weak_password':
+      return 'Senha demasiado fraca. Usa pelo menos 8 caracteres, com letras e números.';
+    case 'email_address_invalid':
+      return 'Email inválido. Confirma se está escrito como nome@exemplo.com.';
+    case 'email_address_not_authorized':
+      return 'Ainda não conseguimos enviar emails para este endereço. Tenta '
+          'mais tarde ou contacta o suporte.';
+    case 'same_password':
+      return 'A senha nova tem de ser diferente da antiga.';
+    case 'over_email_send_rate_limit':
+      return 'Enviámos demasiados emails. Aguarda uns minutos e tenta de novo.';
+    case 'email_provider_disabled':
+    case 'signup_disabled':
+      return 'Não é possível criar contas neste momento. Contacta o suporte.';
     case 'session_not_found':
     case 'session_expired':
     case 'refresh_token_not_found':
-      return 'A tua sessão terminou. Entra de novo com o teu número.';
+      return 'A tua sessão terminou. Entra de novo.';
   }
   return null;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:project_x/funcionalidades/inicio/apresentacao/controladores/controlador_inicio.dart';
 import 'package:project_x/funcionalidades/localizacao/apresentacao/controladores/controlador_mapa.dart';
 import 'package:project_x/funcionalidades/localizacao/dominio/estado_permissao_localizacao.dart';
 import 'package:project_x/partilhado/widgets/botao_principal.dart';
@@ -57,19 +58,38 @@ class _EcraPermissaoLocalizacaoState
   Widget build(BuildContext context) {
     final EstadoMapa estado = ref.watch(controladorMapaProvider);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: estado.aCarregar
-              ? const IndicadorCarregamento()
-              : _Conteudo(
-                  permissao: estado.permissao,
-                  aoPermitir: _pedirPermissao,
-                  aoAbrirDefinicoesApp: _abrirDefinicoesApp,
-                  aoAbrirDefinicoesLocalizacao: _abrirDefinicoesLocalizacao,
-                  aoContinuarSemLocalizacao: _continuarSemLocalizacao,
-                ),
+    final VoidCallback voltar = ref
+        .read(controladorInicioProvider.notifier)
+        .fecharServico;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool saiu, Object? _) {
+        if (!saiu) {
+          voltar();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Voltar aos serviços',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: voltar,
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: estado.aCarregar
+                ? const IndicadorCarregamento()
+                : _Conteudo(
+                    permissao: estado.permissao,
+                    aoPermitir: _pedirPermissao,
+                    aoAbrirDefinicoesApp: _abrirDefinicoesApp,
+                    aoAbrirDefinicoesLocalizacao: _abrirDefinicoesLocalizacao,
+                    aoContinuarSemLocalizacao: _continuarSemLocalizacao,
+                  ),
+          ),
         ),
       ),
     );

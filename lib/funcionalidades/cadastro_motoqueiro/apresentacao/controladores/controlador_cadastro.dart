@@ -20,7 +20,7 @@ class EstadoCadastro {
   final FaseCadastro fase;
   final Motoqueiro? motoqueiro;
 
-  /// Escolhido no ecrã "Como queres usar a ROTA?" (Mototaxista, Txopelista
+  /// Escolhido no ecrã "Como queres usar a Vila Rota?" (Mototaxista, Txopelista
   /// ou Taxista). Tem prioridade sobre o tipo já guardado em [motoqueiro]:
   /// quem escolhe outro tipo muda de formulário.
   final TipoVeiculo? tipoVeiculo;

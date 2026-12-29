@@ -14,6 +14,9 @@ class CampoTexto extends StatefulWidget {
     this.autoFoco = false,
     this.teclado,
     this.estilo,
+    this.ocultar = false,
+    this.sufixo,
+    this.dicasPreenchimento,
     super.key,
   });
 
@@ -28,6 +31,9 @@ class CampoTexto extends StatefulWidget {
   final bool autoFoco;
   final TextInputType? teclado;
   final TextStyle? estilo;
+  final bool ocultar;
+  final Widget? sufixo;
+  final Iterable<String>? dicasPreenchimento;
 
   @override
   State<CampoTexto> createState() => _CampoTextoState();
@@ -79,9 +85,14 @@ class _CampoTextoState extends State<CampoTexto> {
           validator: widget.validador,
           onChanged: widget.aoMudar,
           style: widget.estilo,
+          obscureText: widget.ocultar,
+          autofillHints: widget.dicasPreenchimento,
+          enableSuggestions: !widget.ocultar,
+          autocorrect: !widget.ocultar,
           decoration: InputDecoration(
             hintText: widget.dica,
             prefixText: widget.prefixo,
+            suffixIcon: widget.sufixo,
             counterText: '',
           ),
         ),

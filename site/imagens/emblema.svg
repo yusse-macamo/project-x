@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="All with us">
+  <defs>
+    <linearGradient id="ouro" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
+      <stop offset="0" stop-color="#FFD76A"/>
+      <stop offset=".55" stop-color="#F0B323"/>
+      <stop offset="1" stop-color="#8F6A08"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path d="M11.26 54.05A40 40 0 0 1 88.74 54.05" stroke="url(#ouro)" stroke-width="7.5"/>
+    <path d="M10 70C30 61 40 79 60 70C72 63.7 82 65.5 90 70" stroke="#FFFFFF" stroke-width="7"/>
+    <path d="M10 84C30 75 40 93 60 84C72 77.7 82 79.5 90 84" stroke="url(#ouro)" stroke-width="7"/>
+  </g>
+  <circle cx="50" cy="50" r="13" fill="url(#ouro)"/>
+</svg>

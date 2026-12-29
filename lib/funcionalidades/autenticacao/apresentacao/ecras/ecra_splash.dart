@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/controladores/controlador_autenticacao.dart';
-import 'package:project_x/nucleo/constantes/padrao_capulana.dart';
+import 'package:project_x/partilhado/widgets/fundo_vilankulos.dart';
 import 'package:project_x/nucleo/tema/cores_app.dart';
-import 'package:project_x/partilhado/widgets/elementos_rota.dart';
-import 'package:project_x/partilhado/widgets/fundo_capulana.dart';
 
 /// Abre a sessão guardada no telemóvel. Quem já entrou antes vai direto para
 /// a app, sem novo código por SMS. Se a verificação falhar (sem internet), a
@@ -41,16 +39,39 @@ class _EcraSplashState extends ConsumerState<EcraSplash> {
       body: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          const FundoCapulana(padrao: PadraoCapulana.folhasDoMar),
+          const FundoVilankulos(),
           SafeArea(
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const LogoRota(invertido: true, tamanhoLetra: 44),
-                    const SizedBox(height: 40),
+                    const Spacer(flex: 2),
+                    Text(
+                      'All with us',
+                      textAlign: TextAlign.center,
+                      style: textos.displayMedium?.copyWith(
+                        color: CoresApp.creme,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                        shadows: <Shadow>[
+                          Shadow(
+                            color: CoresApp.marinho.withValues(alpha: 0.5),
+                            blurRadius: 16,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'VILANKULOS · MAPUTO',
+                      textAlign: TextAlign.center,
+                      style: textos.labelLarge?.copyWith(
+                        color: CoresApp.creme.withValues(alpha: 0.85),
+                        letterSpacing: 3,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
                     if (erro == null)
                       const SizedBox.square(
                         dimension: 26,
@@ -90,6 +111,7 @@ class _EcraSplashState extends ConsumerState<EcraSplash> {
                         ),
                       ),
                     ],
+                    const Spacer(flex: 5),
                   ],
                 ),
               ),

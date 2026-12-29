@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:project_x/nucleo/plataforma/acoes_telefone.dart';
 import 'package:project_x/nucleo/tema/cores_app.dart';
 import 'package:project_x/nucleo/tema/tema_app.dart';
 
@@ -10,7 +11,29 @@ void mostrarAviso(BuildContext context, String mensagem) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensagem)));
 }
 
-/// Sem pacote para abrir o telefone ou o WhatsApp, copia e diz o que fazer.
+/// Abre o marcador; sem suporte (browser), copia o número.
+Future<void> ligarOuCopiar(BuildContext context, String numero) async {
+  final String completo = numero.startsWith('+') ? numero : '+258$numero';
+  if (!await AcoesTelefone.ligar(completo) && context.mounted) {
+    await copiarEAvisar(
+      context,
+      completo,
+      'Número copiado. Cola-o no telefone para ligar.',
+    );
+  }
+}
+
+/// Abre a folha de partilha (WhatsApp, SMS…); sem suporte, copia o texto.
+Future<void> partilharOuCopiar(BuildContext context, String texto) async {
+  if (!await AcoesTelefone.partilhar(texto) && context.mounted) {
+    await copiarEAvisar(
+      context,
+      texto,
+      'Mensagem copiada. Cola-a no WhatsApp ou numa SMS.',
+    );
+  }
+}
+
 Future<void> copiarEAvisar(
   BuildContext context,
   String texto,
@@ -43,7 +66,7 @@ class LogoRota extends StatelessWidget {
           borderRadius: BorderRadius.circular(TemaApp.raioPequeno),
         ),
         child: Text(
-          'ROTA',
+          'All with us',
           style: TextStyle(
             color: invertido ? CoresApp.marinho : CoresApp.destaque,
             fontSize: tamanhoLetra,

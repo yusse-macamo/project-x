@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:project_x/funcionalidades/administracao/apresentacao/ecras/ecra_admin_administradores.dart';
+import 'package:project_x/funcionalidades/administracao/apresentacao/ecras/ecra_admin_motoristas.dart';
+import 'package:project_x/funcionalidades/administracao/apresentacao/ecras/ecra_admin_servicos.dart';
+import 'package:project_x/funcionalidades/administracao/apresentacao/ecras/ecra_administracao.dart';
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/controladores/controlador_autenticacao.dart';
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_completar_perfil.dart';
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_escolher_tipo.dart';
-import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_login_telefone.dart';
+import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_boas_vindas.dart';
+import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_criar_conta.dart';
+import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_entrar.dart';
+import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_nova_senha.dart';
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_splash.dart';
-import 'package:project_x/funcionalidades/autenticacao/apresentacao/ecras/ecra_verificacao_otp.dart';
 import 'package:project_x/funcionalidades/autenticacao/dominio/utilizador.dart';
 import 'package:project_x/funcionalidades/cadastro_motoqueiro/apresentacao/controladores/controlador_cadastro.dart';
 import 'package:project_x/funcionalidades/cadastro_motoqueiro/apresentacao/ecras/ecra_aguarda_aprovacao.dart';
@@ -17,20 +23,39 @@ import 'package:project_x/funcionalidades/cadastro_motoqueiro/apresentacao/ecras
 import 'package:project_x/funcionalidades/capulana/apresentacao/ecras/ecra_escolher_capulana.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/controladores/controlador_corrida.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/controladores/controlador_pedidos_motoqueiro.dart';
+import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_a_procurar_motorista.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_avaliar_corrida.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_corrida_motoqueiro.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_em_viagem.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_motoqueiro_a_caminho.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_pedido_motoqueiro.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/ecras/ecra_sinal.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_bilhete.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_compra.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_detalhe_evento.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_eventos.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_meus_bilhetes.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_portaria.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/ecra_validar_bilhetes.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_admin_evento.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_admin_eventos.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_admin_pagamentos.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_bilhetes_papel.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_editar_evento.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_imprimir_lote.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_porteiros.dart';
+import 'package:project_x/funcionalidades/eventos/apresentacao/ecras/gestao/ecra_relatorio_evento.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_ajustar_ponto.dart';
+import 'package:project_x/funcionalidades/inicio/apresentacao/controladores/controlador_inicio.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_creditos_imagens.dart';
+import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_inicio.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_mapa_inicio.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_paragens.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_perfil.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_permissao_localizacao.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_pesquisa_destino.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/ecras/ecra_viagens.dart';
+import 'package:project_x/funcionalidades/inicio/dominio/servico.dart';
 import 'package:project_x/funcionalidades/inicio/dominio/tipo_veiculo.dart';
 import 'package:project_x/funcionalidades/localizacao/apresentacao/controladores/controlador_mapa.dart';
 import 'package:project_x/funcionalidades/localizacao/dominio/estado_permissao_localizacao.dart';
@@ -38,11 +63,14 @@ import 'package:project_x/funcionalidades/paragens/apresentacao/ecras/ecra_grava
 
 abstract final class Rotas {
   static const String splash = '/';
+  static const String boasVindas = '/boas-vindas';
+  static const String criarConta = '/criar-conta';
   static const String login = '/entrar';
-  static const String verificacao = '/verificacao';
+  static const String novaSenha = '/nova-senha';
   static const String completarPerfil = '/perfil';
   static const String escolherTipo = '/tipo';
   static const String inicio = '/inicio';
+  static const String taxi = '/taxi';
   static const String permissaoLocalizacao = '/permissao-localizacao';
   static const String pesquisaDestino = '/pesquisa-destino';
   static const String ajustarPonto = '/ajustar-ponto';
@@ -54,6 +82,7 @@ abstract final class Rotas {
   static const String motoqueiro = '/motoqueiro';
   static const String pedidoMotoqueiro = '/motoqueiro/pedido';
   static const String corridaMotoqueiro = '/motoqueiro/corrida';
+  static const String aProcurarMotorista = '/corrida/a-procurar';
   static const String motoqueiroACaminho = '/corrida/a-caminho';
   static const String emViagem = '/corrida/em-viagem';
   static const String avaliarCorrida = '/corrida/avaliar';
@@ -64,6 +93,30 @@ abstract final class Rotas {
   static const String viagens = '/conta/viagens';
   static const String paragens = '/conta/paragens';
   static const String creditosImagens = '/conta/creditos-imagens';
+  static const String administracao = '/admin';
+  static const String adminServicos = '/admin/servicos';
+  static const String adminMotoristas = '/admin/motoristas';
+  static const String adminAdministradores = '/admin/administradores';
+  static const String eventos = '/eventos';
+  static const String meusBilhetes = '/bilhetes';
+  static const String portaria = '/portaria';
+  static const String adminEventos = '/admin/eventos';
+  static const String adminEventoNovo = '/admin/eventos/novo';
+  static const String adminPagamentos = '/admin/pagamentos';
+
+  static String detalheEvento(String id) => '$eventos/$id';
+  static String compra(String id) => '/compras/$id';
+  static String bilhete(String id) => '$meusBilhetes/$id';
+  static String validarEvento(String id) => '$portaria/$id';
+  static String adminEvento(String id) => '$adminEventos/$id';
+  static String adminEventoEditar(String id) => '$adminEventos/$id/editar';
+  static String adminEventoRelatorio(String id) =>
+      '$adminEventos/$id/relatorio';
+  static String adminEventoPapel(String id) => '$adminEventos/$id/papel';
+  static String adminEventoLote(String id, String lote) =>
+      '$adminEventos/$id/papel/$lote';
+  static String adminEventoPorteiros(String id) =>
+      '$adminEventos/$id/porteiros';
 
   static const Set<String> rotasEmpilhadas = <String>{
     pesquisaDestino,
@@ -75,7 +128,28 @@ abstract final class Rotas {
     viagens,
     paragens,
     creditosImagens,
+    administracao,
+    adminServicos,
+    adminMotoristas,
+    adminAdministradores,
+    meusBilhetes,
+    portaria,
+    adminEventos,
+    adminPagamentos,
   };
+
+  /// Rotas com parâmetros (um evento, um bilhete…) empilhadas por cima.
+  static const List<String> _prefixosEmpilhados = <String>[
+    '$eventos/',
+    '/compras/',
+    '$meusBilhetes/',
+    '$portaria/',
+    '$adminEventos/',
+  ];
+
+  static bool ehEmpilhada(String local) =>
+      rotasEmpilhadas.contains(local) ||
+      _prefixosEmpilhados.any(local.startsWith);
 }
 
 class _NotificadorNavegacao extends ChangeNotifier {
@@ -92,6 +166,16 @@ class _NotificadorNavegacao extends ChangeNotifier {
     _temDestino = estadoMapaInicial.destino != null;
     _faseCorrida = ref.read(controladorCorridaProvider).fase;
     _faseMotoqueiro = ref.read(controladorPedidosMotoqueiroProvider).fase;
+    _servicoAberto = ref.read(controladorInicioProvider).servicoAberto;
+    ref.listen<EstadoInicio>(controladorInicioProvider, (
+      EstadoInicio? anterior,
+      EstadoInicio atual,
+    ) {
+      if (atual.servicoAberto != _servicoAberto) {
+        _servicoAberto = atual.servicoAberto;
+        notifyListeners();
+      }
+    });
     ref.listen<EstadoCorrida>(controladorCorridaProvider, (
       EstadoCorrida? anterior,
       EstadoCorrida atual,
@@ -160,6 +244,7 @@ class _NotificadorNavegacao extends ChangeNotifier {
   bool _temDestino = false;
   late FaseCorrida _faseCorrida;
   late FaseMotoqueiro _faseMotoqueiro;
+  Servico? _servicoAberto;
 }
 
 final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
@@ -193,18 +278,21 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
   }
 
   String destinoParaPassageiro() {
-    final EstadoMapa estadoMapa = ref.read(controladorMapaProvider);
-    final bool podeVerMapa =
-        estadoMapa.permissao == EstadoPermissaoLocalizacao.concedida ||
-        estadoMapa.podeContinuarSemPosicao;
-    if (!podeVerMapa) {
-      return Rotas.permissaoLocalizacao;
+    final FaseCorrida faseCorrida = ref.read(controladorCorridaProvider).fase;
+    final Servico? aberto = ref.read(controladorInicioProvider).servicoAberto;
+    // Uma corrida a meio (por exemplo, retomada ao reabrir a app) passa à
+    // frente da grelha de serviços.
+    if (aberto != Servico.taxi && faseCorrida == FaseCorrida.semCorrida) {
+      return aberto == Servico.eventos ? Rotas.eventos : Rotas.inicio;
     }
-    return switch (ref.read(controladorCorridaProvider).fase) {
+    // O táxi abre logo o mapa de Vilankulos; o próprio mapa pede a
+    // localização, sem ecrã de permissão pelo meio.
+    return switch (faseCorrida) {
+      FaseCorrida.aProcurar => Rotas.aProcurarMotorista,
       FaseCorrida.motoqueiroACaminho => Rotas.motoqueiroACaminho,
       FaseCorrida.emViagem => Rotas.emViagem,
       FaseCorrida.avaliacao => Rotas.avaliarCorrida,
-      FaseCorrida.semCorrida => Rotas.inicio,
+      FaseCorrida.semCorrida => Rotas.taxi,
     };
   }
 
@@ -219,16 +307,25 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
     final EstadoAutenticacao estadoAuth = ref.read(
       controladorAutenticacaoProvider,
     );
+    final String local = state.matchedLocation;
+    final bool soAdministradores =
+        (local.startsWith(Rotas.administracao) &&
+            !(estadoAuth.utilizador?.ehAdministrador ?? false)) ||
+        (local == Rotas.adminAdministradores &&
+            !(estadoAuth.utilizador?.ehMaster ?? false));
     if (estadoAuth.fase == FaseAutenticacao.autenticado &&
-        Rotas.rotasEmpilhadas.contains(state.matchedLocation)) {
+        Rotas.ehEmpilhada(local) &&
+        !soAdministradores) {
       return null;
     }
     final String destino = switch (estadoAuth.fase) {
       FaseAutenticacao.inicial => Rotas.splash,
-      FaseAutenticacao.semSessao => Rotas.login,
-      FaseAutenticacao.aguardaCodigo => Rotas.verificacao,
+      FaseAutenticacao.semSessao => Rotas.boasVindas,
+      FaseAutenticacao.criarConta => Rotas.criarConta,
+      FaseAutenticacao.entrar => Rotas.login,
       FaseAutenticacao.escolherTipo => Rotas.escolherTipo,
       FaseAutenticacao.perfilIncompleto => Rotas.completarPerfil,
+      FaseAutenticacao.novaSenha => Rotas.novaSenha,
       FaseAutenticacao.autenticado => destinoAutenticado(estadoAuth.utilizador),
     };
     return state.matchedLocation == destino ? null : destino;
@@ -245,14 +342,24 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
             const EcraSplash(),
       ),
       GoRoute(
-        path: Rotas.login,
+        path: Rotas.boasVindas,
         builder: (BuildContext context, GoRouterState state) =>
-            const EcraLoginTelefone(),
+            const EcraBoasVindas(),
       ),
       GoRoute(
-        path: Rotas.verificacao,
+        path: Rotas.criarConta,
         builder: (BuildContext context, GoRouterState state) =>
-            const EcraVerificacaoOtp(),
+            const EcraCriarConta(),
+      ),
+      GoRoute(
+        path: Rotas.login,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraEntrar(),
+      ),
+      GoRoute(
+        path: Rotas.novaSenha,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraNovaSenha(),
       ),
       GoRoute(
         path: Rotas.escolherTipo,
@@ -266,6 +373,11 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: Rotas.inicio,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraInicio(),
+      ),
+      GoRoute(
+        path: Rotas.taxi,
         builder: (BuildContext context, GoRouterState state) =>
             const EcraMapaInicio(),
       ),
@@ -325,6 +437,11 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
             const EcraCorridaMotoqueiro(),
       ),
       GoRoute(
+        path: Rotas.aProcurarMotorista,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAProcurarMotorista(),
+      ),
+      GoRoute(
         path: Rotas.motoqueiroACaminho,
         builder: (BuildContext context, GoRouterState state) =>
             const EcraMotoqueiroACaminho(),
@@ -368,6 +485,120 @@ final Provider<GoRouter> roteadorProvider = Provider<GoRouter>((Ref ref) {
         path: Rotas.paragens,
         builder: (BuildContext context, GoRouterState state) =>
             const EcraParagens(),
+      ),
+      GoRoute(
+        path: Rotas.administracao,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdministracao(),
+      ),
+      GoRoute(
+        path: Rotas.adminServicos,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdminServicos(),
+      ),
+      GoRoute(
+        path: Rotas.adminMotoristas,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdminMotoristas(),
+      ),
+      GoRoute(
+        path: Rotas.adminAdministradores,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdminAdministradores(),
+      ),
+      GoRoute(
+        path: Rotas.eventos,
+        builder: (BuildContext context, GoRouterState state) => EcraEventos(
+          cidade: ref.read(controladorInicioProvider).cidade,
+          aoVoltar: ref.read(controladorInicioProvider.notifier).fecharServico,
+        ),
+      ),
+      GoRoute(
+        path: '${Rotas.eventos}/:id',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraDetalheEvento(
+              eventoId: state.pathParameters['id']!,
+              nomeComprador: ref
+                  .read(controladorAutenticacaoProvider)
+                  .utilizador
+                  ?.nome,
+            ),
+      ),
+      GoRoute(
+        path: '/compras/:id',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraCompra(encomendaId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Rotas.meusBilhetes,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraMeusBilhetes(),
+      ),
+      GoRoute(
+        path: '${Rotas.meusBilhetes}/:id',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraBilhete(bilheteId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Rotas.portaria,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraPortaria(),
+      ),
+      GoRoute(
+        path: '${Rotas.portaria}/:id',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraValidarBilhetes(
+              eventoId: state.pathParameters['id']!,
+              titulo: state.extra is String ? state.extra! as String : null,
+            ),
+      ),
+      GoRoute(
+        path: Rotas.adminPagamentos,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdminPagamentos(),
+      ),
+      GoRoute(
+        path: Rotas.adminEventos,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraAdminEventos(),
+      ),
+      GoRoute(
+        path: Rotas.adminEventoNovo,
+        builder: (BuildContext context, GoRouterState state) =>
+            const EcraEditarEvento(),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraAdminEvento(eventoId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id/editar',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraEditarEvento(eventoId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id/relatorio',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraRelatorioEvento(eventoId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id/papel',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraBilhetesPapel(eventoId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id/papel/:lote',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraImprimirLote(
+              eventoId: state.pathParameters['id']!,
+              loteId: state.pathParameters['lote']!,
+            ),
+      ),
+      GoRoute(
+        path: '${Rotas.adminEventos}/:id/porteiros',
+        builder: (BuildContext context, GoRouterState state) =>
+            EcraPorteiros(eventoId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Rotas.creditosImagens,

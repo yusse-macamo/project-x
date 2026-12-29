@@ -1,6 +1,7 @@
-# ROTA (MotoTáxi Inhambane)
+# Vila Rota (MotoTáxi Inhambane)
 
-App de mototáxi para a província de Inhambane, com o nome de produto **ROTA**.
+App de mototáxi para a província de Inhambane, com o nome de produto **Vila Rota**
+(antes "ROTA"; mudou a 21/11/2026).
 Liga passageiros a mototaxistas, com preço por zona ou por distância, sempre
 decidido no servidor. Expansão futura: transporte de mercadorias
 entre produtores e transportadores.
@@ -486,17 +487,11 @@ terminar sessão a partir do Perfil deixava o utilizador nesse ecrã.
 `terminarSessaoComConfirmacao` (em `aba_perfil.dart`) é partilhado pelo menu
 e pelo Perfil.
 
-Código por SMS ou WhatsApp (pedido explícito): `CanalCodigo` em
-`autenticacao/dominio/`. A escolha fica só no ecrã do código: "Entrar" no ecrã
-do número chama `continuarParaCodigo(telefone)`, que muda de fase **sem
-enviar**; o ecrã do código pergunta "Como queres receber o código?" e só então
-`enviarCodigo(canal)` envia e põe `EstadoAutenticacao.codigoEnviado` a `true`
-(a contagem de 60 s começa aí). Depois da contagem, "Reenviar por SMS" e
-"Reenviar por WhatsApp". No Supabase passa a
-`signInWithOtp(channel: OtpChannel.whatsapp)`; a confirmação continua com
-`OtpType.sms`. **O WhatsApp só funciona com o remetente de WhatsApp do Twilio
-configurado no painel do Supabase** — por fazer. No simulado, os dois canais
-aceitam `123456`.
+Código só por SMS (pedido explícito; o WhatsApp saiu em 21/11/2026, junto com
+`CanalCodigo`). "Entrar" no ecrã do número chama `continuarParaCodigo(telefone)`,
+que muda de fase **sem enviar**; o `EcraVerificacaoOtp` pede a SMS sozinho ao
+abrir (`enviarCodigo()`), e depois da contagem de 60 s mostra "Reenviar
+código". No simulado o código é `123456`.
 
 Pedido de viagem num só ecrã (pedido explícito): `EcraEscolherViagem` e a rota
 `/corrida/escolher` foram apagados; `FaseCorrida.semCorrida` resolve sempre
@@ -632,3 +627,352 @@ que dava "malformed array literal" e impedia qualquer txopela ou táxi de
 submeter o cadastro — corrigido antes de aplicar. Testado: mota submete sem
 carta; txopela e táxi dão `documentos_em_falta` sem carta e submetem com
 ela; mota numa viagem de 300 m custa 50 MT.
+
+SMS pelo SIM da ROTA (pedido explícito, substitui o Twilio; Firebase posto de
+parte porque obrigava a refazer ids e RLS). O Supabase Auth continua a gerar
+e validar o código; o hook "Send SMS" (tipo Postgres) chama
+`public.gancho_enviar_sms`, que só põe a mensagem em `privado.sms_pendentes`.
+Um telemóvel Android com o SIM da ROTA (app "ROTA Gateway") entra
+com uma conta de email registada em `privado.gateways_sms` e usa
+`gateway_reservar_sms` / `gateway_confirmar_sms`. Códigos com mais de 5 min
+expiram, reservas sem resposta há 2 min voltam à fila, 3 falhas desistem, e
+o texto (com o código) é apagado assim que a SMS sai. Migração
+`20261121000007_gateway_sms.sql` — validada no PGlite (o Docker não
+arrancou), ainda **não aplicada** no Supabase.
+
+App "ROTA Gateway": flavor Android `gateway` (`mz.rota.gateway`), ponto de
+entrada `lib/main_gateway.dart`, nunca publicada:
+
+```
+flutter run --flavor gateway -t lib/main_gateway.dart --dart-define-from-file=env/dev.json
+```
+
+`SEND_SMS` e o código nativo só existem em `android/app/src/gateway/` — a
+`MainActivity` passou de `src/main` para `src/passageiro` e `src/gateway`.
+No gateway: `CanalGateway` (canal `mz.rota/gateway_sms`, contexto da
+aplicação: enviar com confirmação do Android, permissões, cartões SIM,
+serviço, bateria), `MotorGateway` (motor Flutter em cache, não morre com a
+atividade) e `ServicoGateway` (serviço em primeiro plano `specialUse` +
+wake lock, `START_STICKY`). Com o serviço ligado o gateway continua com a app
+fechada; se o Android matar o processo, o serviço volta e `verificar()`
+(chamado no `main`, fora dos widgets) religa sozinho. Dual SIM: a escolha
+fica nas `SharedPreferences` nativas (`null` = SIM predefinido para SMS); SIM
+escolhido ausente → falha `sim_indisponivel`. Dart em
+`funcionalidades/gateway_sms/` (sem GoRouter: dois ecrãs escolhidos por
+`FaseGateway`), consulta a fila a cada 3 s. `CampoTexto` ganhou `ocultar`. O
+Android pede confirmação ao fim de 30 SMS em 30 min por app — no telemóvel
+gateway: `adb shell settings put global sms_outgoing_check_max_count 10000`
+(já feito no Redmi 9A de teste).
+
+Nome **Vila Rota** (pedido explícito, 21/11/2026; antes "ROTA"): Android
+(`nomeApp`), iOS (`CFBundleDisplayName`), web, site, `LogoRota` e textos. Os
+ids (`mz.rota.*`), o package Dart (`project_x`) e os nomes de classes
+(`LogoRota`, `elementos_rota.dart`) ficam iguais. A SMS do código passa a
+"Vila Rota: o teu código é …" (na migração 000008, abaixo). O
+`EcraSplash` mostra só "Vila Rota" e "VILANKULOS · INHAMBANE" sobre
+`FundoVilankulos` (`CustomPaint`: pôr do sol, Bazaruto, dhow, praia) — sem
+capulana. Fases seguintes, por esta ordem (decisão do utilizador): táxi real
+→ segurança → estética → leveza; a voz fica.
+
+Fases D, E, B e C (21/11/2026, pedido explícito: "faz tudo").
+
+**D — corridas reais.** Migração `20261121000008_corridas_reais.sql`
+(validada no PGlite 0.5 + PostGIS com todas as anteriores; **por aplicar** no
+Supabase — a app compilada com `env/dev.json` já a usa). Código de subida em
+`privado.codigos_subida` (o motoqueiro não o lê; 5 tentativas; código errado
+devolve `null` para a tentativa contar), pagamento em `corridas`, RPCs
+`estado_corrida` (estado + posição, consultada a cada 3 s — sem Realtime),
+`motoqueiro_da_corrida`/`passageiro_da_corrida`, `corrida_ativa` (retomar com
+a app fechada a meio), `minhas_viagens`, `resumo_motoqueiro_hoje`,
+`registar_sos` (`public.alertas_sos`, só visível no painel),
+`corridas_disponiveis` com nome/avaliação do passageiro (só pedidos < 10 min
+e motoristas com posição < 2 min), `pedir_corrida` cancela os próprios
+pedidos > 10 min. `repositorioCorridaProvider` e
+`repositorioPedidosMotoqueiroProvider` passam a Supabase quando configurado.
+Passageiro: `FaseCorrida.aProcurar` → `/corrida/a-procurar`
+(`EcraAProcurarMotorista`, desiste aos 5 min); daí em diante as fases mudam
+só pelo que o servidor diz (`SituacaoCorrida`) — saíram "Já subi" e
+"Cheguei". Motorista: ciclo de 4 s (posição de 8 em 8 s, pedidos ou
+confirmação de que o passageiro não cancelou), recusados não voltam,
+cancelar antes de iniciar, ligar ao passageiro. Paragens no percurso só na
+app. Gorjeta não vai para o servidor. Separadores Corridas/Ganhos do
+motorista continuam vazios (só o Início tem números reais).
+
+**E — segurança.** Telefone do outro só durante a corrida (política de
+`perfis` e RPCs); limites: 10 pedidos/hora por passageiro, 5 SMS/hora por
+número, 300 SMS/hora no total; com o gateway sem sinal há mais de 1 min o
+hook responde logo com erro (mensagens com prefixo `[vila_rota] `, traduzidas
+em `cliente_supabase.dart`). SOS real: regista o alerta e liga para
+Polícia 119 / Ambulância 117 / Bombeiros 198. Ligar e partilhar a sério pelo
+canal `mz.rota/telefone` (`nucleo/plataforma/acoes_telefone.dart`;
+`MainActivity` do flavor passageiro e `AppDelegate.swift` — **o Swift não foi
+compilado**, falta testar num Mac); sem suporte, copia.
+`android:allowBackup="false"`. Política de privacidade atualizada.
+
+**B — leveza.** Release por arquitetura: passageiro 16,6 MB (armeabi-v7a) /
+19,2 MB (arm64), gateway 16,2 MB (antes ~170 MB em debug).
+`cupertino_icons` saiu do `pubspec.yaml` (não era usado). Gradle limitado a
+2,5 GB (+1 GB Kotlin): com 8 GB o PC de 8 GB de RAM rebentava.
+
+```
+flutter build apk --release --flavor passageiro --split-per-abi --obfuscate --split-debug-info=build/simbolos --dart-define-from-file=env/prod.json
+flutter build appbundle --release --flavor passageiro --obfuscate --split-debug-info=build/simbolos --dart-define-from-file=env/prod.json
+```
+
+**C — estética (parcial).** Entrada com a mesma paisagem do splash e sem a
+faixa de capulana; "Sem dados?" só com número real; painel do motorista sem
+números inventados (ganhos e corridas de hoje reais, sem o cartão falso da
+subscrição). Revisto por imagens geradas (splash, entrada, código, tipo, nos
+dois temas); os ecrãs com mapa não foram revistos assim.
+
+Por fazer antes do lançamento: aplicar a migração 000008; `env/prod.json` e
+`android/key.properties` (não existem); número de teste para os revisores das
+lojas; teste manual de uma viagem real com dois telemóveis.
+
+## Mudança de foco: All with us (26/12/2026, pedido explícito)
+
+A app passa a ser a **All with us**, uma super-app de serviços moçambicanos
+organizada como o WeChat. Só entram clientes: a escolha passageiro/motorista
+sai do registo. Registo por email e senha, com a cidade (Vilankulos ou
+Maputo) e um texto "Sobre nós". Serviços por cidade: Maputo só Xitique;
+Vilankulos Táxi (o foco atual), Food delivery, Farmácias, Encontrar
+profissional, Riqueza da Nossa Terra, Eventos e Xitique. Cores e estilo da
+foto de referência (marinho + dourado, marca "Smart TBG" na foto: usam-se só
+as cores, nunca o logótipo). Um ecrã de cada vez.
+
+Passo 1 feito: paleta marinho `#0B1E4F` / dourado `#F0B323` em `CoresApp`
+(no tema escuro o `primary` é dourado, porque o marinho desaparece no fundo);
+`MarcaAllWithUs`/`EmblemaAllWithUs` em `partilhado/widgets/marca_all_with_us.dart`
+(sol e ondas em `CustomPaint`); `EcraBoasVindas` (`/boas-vindas`, fase
+`semSessao`, sempre marinho nos dois temas). Nova fase `FaseAutenticacao.entrar`
+→ `/entrar`. Por agora "Entrar" e "Criar conta" levam os dois ao ecrã antigo
+do telemóvel, que ganhou seta e voltar do sistema para as boas-vindas.
+Passo 2 feito: `EcraCriarConta` (`/criar-conta`, fase
+`FaseAutenticacao.criarConta`): nome, email, senha (mín. 8, com botão de
+ver), cidade (`Cidade` em `autenticacao/dominio/cidade.dart`) e cartão
+"Sobre nós" sempre marinho. `RepositorioAutenticacao.criarConta` devolve
+`null` quando o Supabase exige confirmação do email; aí a fase passa a
+`entrar` com `EstadoAutenticacao.emailPorConfirmar`. No Supabase, a cidade e
+o nome vão em `user_metadata` (sem migração nova: o gatilho `criar_perfil`
+cria a linha em `perfis`); `papel` fica `passageiro`. `_faseDe` deixou de
+mandar para `/tipo`: sem tipo, a pessoa é cliente. `Utilizador` ganhou
+`email` e `cidade`; `CampoTexto` ganhou `sufixo` e `dicasPreenchimento`.
+No painel do Supabase falta ligar o fornecedor Email (e decidir se exige
+confirmação).
+
+Passo 3 feito: `EcraEntrar` (`/entrar`, fase `entrar`): email, senha (com
+ver), "Esqueceste a senha?" (diálogo → `pedirNovaSenha`, no Supabase
+`resetPasswordForEmail`), aviso de email por confirmar e, só no simulado,
+faixa "Modo de teste" que preenche `teste@allwithus.co.mz` / `12345678`
+(`RepositorioAutenticacao.contaDeTeste`, substitui `codigoDeTeste`). **O
+login por telefone saiu de vez**: apagados `EcraLoginTelefone`,
+`EcraVerificacaoOtp`, `CampoCodigo`, a fase `aguardaCodigo`, a rota
+`/verificacao`, `pedirCodigo`/`confirmarCodigo` e `voltarAoNumero` — o que
+está acima sobre código por SMS e `123456` na autenticação já não se aplica
+(o `codigoDeTeste` das corridas é outra coisa e continua). A app Gateway
+mantém o seu login próprio. Por fazer: o link de "senha nova" do Supabase
+cai no Site URL do projeto, e nem a app nem o site têm ainda o ecrã para
+definir a senha nova (`updateUser(password)`).
+
+Passo 4 feito: `EcraInicio` (`/inicio`) com três separadores (Início,
+Mensagens, Eu; `IndexedStack`, o voltar regressa ao Início antes de sair).
+Início = `AbaServicos`: cabeçalho marinho (paisagem só em Vilankulos),
+cidade "▾" (`mostrarSeletorCidade`), avatar → Eu, "Descobre <cidade>",
+pesquisa sem acentos (`Servico.correspondeA`, usa `normalizarTexto`), um
+cartão "Em destaque" (o 1.º serviço da cidade) e grelha 3×. `Servico`
+(`inicio/dominio/servico.dart`, `Servico.daCidade`): só `taxi` tem
+`disponivel`; os outros abrem uma folha "Em breve". `ControladorInicio`
+(`cidade`, `pesquisa`, `servicoAberto`) repõe-se a cada sessão; a mudança de
+cidade **não é guardada no servidor** ainda. Navegação do táxi por estado:
+`abrirServico(Servico.taxi)` → o `redirect` manda para
+`/permissao-localizacao` ou `/taxi` (o mapa, antes em `/inicio`);
+`fecharServico()` volta à grelha. Uma corrida a meio passa à frente da
+grelha. O mapa perdeu o menu ☰ (`_MenuLateral`): tem seta "Voltar aos
+serviços", e Viagens, Paragens, Créditos e Terminar sessão estão no
+separador Eu (`AbaEu`). "Trabalhar como motorista" saiu da interface (o
+código do motorista continua). Mensagens é só `EstadoVazio`.
+`FundoVilankulos` passou para `partilhado/widgets/`. Próximo: os serviços,
+um a um.
+
+Táxi sem ecrã de permissão (pedido explícito): o `redirect` leva o táxi
+direto para `/taxi`; o mapa chama `pedirPermissao()` ao abrir e fica centrado
+em Vilankulos sem localização; o botão de recentrar pede a permissão se
+faltar. `/permissao-localizacao` e `EcraPermissaoLocalizacao` ficaram sem
+uso. "Riqueza Nossa Terra" = venda de produtos alimentares moçambicanos (sem
+importação).
+
+Administração, passo 1 (pedido explícito, 27/12/2026): **um só master**
+(índice único `administradores_um_so_master`), que nomeia e retira os outros
+administradores; os administradores gerem conteúdos. Migração
+`20261227000009_administracao.sql` (aplicada a 27/12/2026, ver passo 2): `administradores`,
+`privado.eh_admin()`/`eh_master()` (as tabelas de conteúdo futuras usam
+`eh_admin()` nas regras: toda a gente lê, só admins escrevem),
+`meu_papel_administracao()`, `nomear_administrador(email)`,
+`retirar_administrador(id)`, `listar_administradores()`,
+`servicos_cidade` (com os valores atuais; a app ainda não a lê),
+`decidir_cadastro(motorista, aprovar, motivo)` e regras para admins verem
+perfis, cadastros e documentos. Validada no PGlite (sem PostGIS) sobre uma
+imitação de `auth`/`perfis`/`motoqueiros`: 26 testes, incluindo quem não pode
+fazer o quê. O master marca-se uma vez com `supabase/definir_admin_master.sql`
+(tem o email pessoal, está no `.gitignore`), depois de a conta existir.
+Na app: `Utilizador.administracao` (`PapelAdministracao`), lido por RPC; se a
+migração faltar, entra-se na mesma sem painel. `RepositorioAutenticacao.
+contasDeTeste` (lista) — no simulado há também `admin@allwithus.co.mz` /
+`12345678` (master). Separador Eu → "Administração" (só admins) →
+`EcraAdministracao` (`/admin`, empilhada; o `redirect` devolve quem não é
+admin). Secções em `administracao/dominio/seccao_administracao.dart`: Plataforma
+(Serviços por cidade, Motoristas, Administradores — esta só para o master) e
+Conteúdo dos serviços (Eventos, Farmácias, Comida, Profissionais, Riqueza Nossa
+Terra, Xitique). Todas mostram "Em breve" por agora (`pronta = false`).
+Próximo: Serviços por cidade → Motoristas → Administradores; as de conteúdo
+chegam com cada serviço.
+
+Administração, passo 2 (pedido explícito, 27/12/2026): as três secções de
+gestão funcionam (`SeccaoAdministracao.pronta` = `ehGestao`), como rotas
+empilhadas `/admin/servicos`, `/admin/motoristas` e `/admin/administradores`.
+O `redirect` devolve qualquer `/admin…` a quem não é admin, e
+`/admin/administradores` a quem não é master.
+
+- **Serviços por cidade.** `Servico` tem agora `codigo` (o do servidor) e
+  `temEcras` (só o táxi); `ServicoNaCidade` (`visivel`, `disponivel`,
+  `ordem`; `abre` = visível + disponível + com ecrãs) com `predefinidos`
+  iguais à migração. `RepositorioServicos` (simulado / Supabase, tabela
+  `servicos_cidade`; sem a tabela usa os predefinidos) e
+  `catalogoServicosProvider` (`ControladorCatalogoServicos`, em
+  `inicio/dados/`) são partilhados pelo Início e pelo painel: o que o admin
+  muda aparece logo na grelha. O Início ganhou o estado a carregar (blocos a
+  pulsar) e o de erro com "Tentar de novo". `icones_servico.dart` passou
+  para `partilhado/widgets/`. O admin só consegue abrir um serviço com ecrãs.
+- **Motoristas.** Lista dos cadastros `pendente` (RPC `cadastros_pendentes`,
+  com os caminhos das fotos) → folha com os dados e as fotografias (URLs
+  assinados de 1 h; o Storage passou a deixar admins lerem o bucket
+  `documentos`) → Aprovar (confirmação) ou Rejeitar (motivo obrigatório,
+  que o motorista vê). No simulado há dois cadastros de exemplo, sem fotos.
+- **Administradores.** Lista (RPC `listar_administradores`), "Nomear
+  administrador" por email (a pessoa tem de ter conta; no simulado só
+  `teste@allwithus.co.mz`) e retirar (o master não sai).
+
+A migração 000009 ganhou a regra do Storage e `cadastros_pendentes()`;
+validada outra vez no PGlite (30 testes). **Aplicada** no Supabase em
+27/12/2026, junto com o master, colando no SQL Editor
+`supabase/aplicar_administracao.sql` (migração + master numa transação; tem
+o email pessoal, está no `.gitignore`). O master está confirmado.
+Verificado com um teste temporário (já apagado), nos dois temas: esconder
+um serviço tira-o da grelha, rejeitar sem motivo é recusado, nomear um
+email sem conta dá o aviso certo, nomear e retirar funcionam. Corrigido
+nisso: o aviso depois de decidir usava o contexto da folha já fechada. O
+diálogo "Terminar sessão?" deixou de falar em código por SMS.
+
+Criar conta e senha nova com o Supabase real (pedido explícito, 27/12/2026).
+O projeto tem "Confirm email" ligado e usa o servidor de email incluído no
+Supabase, que só entrega aos emails da equipa do projeto (e poucos por hora):
+por isso criar conta e pedir senha nova falhavam para outros emails. **Isto
+resolve-se no painel** (SMTP próprio em Authentication → Emails, ou desligar
+"Confirm email"); a app não o consegue contornar. Na app: `signUp` e
+`resetPasswordForEmail` mandam `emailRedirectTo`/`redirectTo` para a própria
+app no browser (`origin + path`, serve para `/app/`); no telemóvel fica o
+Site URL, porque ainda não há link próprio. Nova fase
+`FaseAutenticacao.novaSenha` → `/nova-senha` (`EcraNovaSenha`: senha +
+confirmar, "Guardar senha", "Cancelar" termina a sessão), aberta por
+`RepositorioAutenticacao.pedidosNovaSenha` (o evento `passwordRecovery` do
+Supabase, que se repete a quem subscreve tarde; `_aRecuperarSenha` impede o
+`verificarSessao` do arranque de passar à frente) e gravada com
+`definirNovaSenha` (`updateUser`). O link tem de ser aberto no mesmo browser
+onde se pediu (o Supabase usa PKCE). Erros novos traduzidos:
+`email_address_not_authorized`, `same_password` e "Error sending … email".
+Nas "Redirect URLs" do Supabase têm de estar `http://localhost:8090/**` e o
+endereço público do site.
+
+
+Eventos (pedido explícito, 28/12/2026: "desenvolva todas as partes").
+Modelo de dinheiro: o cliente paga por M-Pesa/e-Mola **para a conta da All
+with us** com a referência da compra (`EV-XXXXX`), carrega em "Já paguei"
+(número + código da transação, opcional) e um admin confirma contra o
+extrato em Administração → Pagamentos; só então os bilhetes são emitidos
+(com SMS do código pela fila do gateway, se a migração 000007 existir). A
+comissão é por evento (`comissao_percentual`, 0–50, por omissão 8) e ou é
+somada ao preço como "taxa de serviço" (`taxa_paga_pelo_cliente`) ou sai do
+que o organizador recebe. Os admins criam os eventos em nome dos
+organizadores e registam à mão o que já pagaram a cada um; o relatório
+mostra o saldo. Compras pendentes guardam os lugares 2 h; no máximo 3
+pendentes por pessoa, 1–10 bilhetes por compra; preço 0 = convite, pago
+logo.
+
+- Bilhetes: código de 10 caracteres sem letras confusas (`XXX-XXXX-XXX`) +
+  QR (`qr_flutter`, sempre marinho sobre branco: `partilhado/widgets/
+  qr_bilhete.dart`). "Os meus bilhetes" (`/bilhetes`, `/bilhetes/:id`), também
+  no separador Eu e no ícone da lista de eventos.
+- Papel: o admin gera lotes por tipo (contam na lotação) e imprime os cartões
+  em `/admin/eventos/:id/papel/:lote` (Ctrl+P no browser). O organizador
+  vende-os e fica com o dinheiro; a comissão dos que **entraram** é
+  descontada no saldo.
+- Porta: porteiros nomeados por email por evento (`porteiros_evento`);
+  admins validam sempre. `/portaria` → `/portaria/:id`: câmara
+  (`mobile_scanner`, o mesmo QR ignorado durante 4 s) ou código escrito.
+  "Descarregar lista" permite validar sem rede; as entradas guardadas seguem
+  por `registar_entradas_offline`, que devolve os conflitos (bilhete que
+  entrou por outra porta). A lista sem rede só conhece esta porta.
+- Rotas: `/eventos` é rota de fase (`servicoAberto == Servico.eventos`,
+  `Servico.eventos.temEcras = true`); as restantes são empilhadas por
+  prefixo (`Rotas.ehEmpilhada`). Painel: secções "Eventos"
+  (`/admin/eventos`, criar/editar com cartaz no bucket `cartazes`,
+  publicar, cancelar, relatório, papel, porteiros) e "Pagamentos"
+  (`/admin/pagamentos`: por confirmar + números M-Pesa/e-Mola).
+- Simulado (`DadosEventosSimulados`, um só estado em memória para cliente,
+  painel e porta): 3 eventos em Vilankulos + 1 rascunho; qualquer conta
+  valida bilhetes (no servidor só porteiros e admins); porteiros só
+  `teste@` e `admin@allwithus.co.mz`.
+- `pubspec.yaml` ganhou `qr_flutter` e `mobile_scanner`.
+- Migração `20261228000010_eventos.sql` (validada no PGlite: 52 testes;
+  abre também Eventos em Vilankulos em `servicos_cidade`) — aplicada no
+  Supabase a 29/12/2026, colada no SQL Editor. Sem a 000007 (o utilizador
+  já não tem o telemóvel gateway) não sai SMS do código: o bilhete fica só
+  na app. Os eventos só são visíveis com sessão iniciada.
+- Por fazer: reembolsos de eventos cancelados são manuais; pagamento
+  automático (API M-Pesa) quando houver contrato.
+
+Bilhetes de grupo (pedido explícito, 29/12/2026). **Um QR por compra**:
+`encomendas_bilhetes.codigo_entrada` (dado quando a compra fica paga; as
+pagas antes receberam um), com um nome por bilhete (`nomes`, obrigatórios,
+2–80 letras; o primeiro vem preenchido com o nome da conta, passado por
+`rotas_app.dart`). **Desconto de grupo**: 5% a partir de 5 bilhetes
+(`Evento.descontoGrupo`, `desconto_percentual`); a comissão é calculada
+sobre o preço já com desconto, por isso o desconto sai da All with us e do
+organizador. A folha de compra (`widgets/folha_compra_bilhetes.dart`) tem
+número escrito ou −/+, os nomes e a linha do desconto. **Porta em dois
+passos**: ler o QR (`consultar_entrada`) só mostra quantos bilhetes, os
+nomes e quem comprou, e a câmara pára até o porteiro decidir; "Encerrar
+entrada" (`encerrar_entrada`, com confirmação) fecha a compra inteira de uma
+vez — grupo incompleto não volta a entrar (decisão do utilizador: as
+entradas ficam com quem comprou). Ler depois mostra "Já encerrado", com a
+hora e o porteiro. Bilhetes em papel funcionam igual, com 1 entrada. Saíram
+`validar_bilhete` e `bilhetes_para_portaria`; a lista sem rede é
+`entradas_para_portaria` e `registar_entradas_offline` aceita os códigos de
+compra. "Os meus bilhetes" lê `minhas_entradas()` (um cartão por compra).
+Na interface, "encerrar" chama-se **"Entregue"** (pedido do utilizador): à
+porta o organizador lê o QR, entrega os bilhetes físicos e carrega em
+"Marcar como entregue"; "Deixar o QR ativo" não muda nada. O cliente vê
+"ENTREGUE ÀS …" e o porteiro "JÁ ENTREGUE". Bilhetes em papel dizem
+"Validar"/"JÁ VALIDADO". Os nomes no servidor (`encerrar_entrada`,
+`encerrado_em`) ficaram iguais.
+Migração `20261229000011_bilhetes_grupo.sql` (validada no PGlite: 30 testes,
+e os 52 da 000010 continuam a passar) — **por aplicar** no Supabase.
+
+Site público da All with us (pedido explícito, 29/12/2026). `site/` reescrito
+com o nome, a paleta marinho/dourado e o emblema (`site/imagens/emblema.svg`,
+o mesmo desenho do `EmblemaAllWithUs`): serviços por cidade, eventos (grupo,
+desconto, QR único), como funciona, partilhar (QR, WhatsApp, copiar
+endereço), perguntas e privacidade atualizada. Para o Google e a partilha:
+título/descrição, Open Graph com `imagens/partilha.png` (1200×630),
+JSON-LD `Organization` + `WebSite`, `sitemap.xml` com `qr.html`. Nova
+`qr.html` (cartaz imprimível + PNG/SVG). O QR (`qr.svg`, `qr.png`) não está
+no repositório: o workflow gera-o na publicação com `segno` (num venv, só no
+GitHub Actions) a partir do endereço final. As fotos dos veículos saíram do
+site (já não eram usadas), por isso o site deixou de precisar dos créditos
+CC BY-SA; a app continua a usá-las e a mostrar os créditos. Projeto
+Cloudflare por omissão: `allwithus` → `https://allwithus.pages.dev`.
+Ícones novos (sol e ondas sobre marinho) gerados por script para `web/`,
+`site/` e `android/.../mipmap-*`; `web/index.html`, `manifest.json`, o nome
+Android (`nomeApp`) e o iOS (`CFBundleDisplayName`) passaram a "All with us".
+Os ids (`mz.rota.*`) não mudaram. Ainda não publicado: faltam os segredos no
+GitHub e o push para `main`.

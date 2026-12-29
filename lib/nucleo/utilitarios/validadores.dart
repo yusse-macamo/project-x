@@ -13,7 +13,7 @@ abstract final class Validadores {
   static String? validarTelefone(String? valor, {String? telefoneProprio}) {
     final String digitos = apenasDigitos(valor ?? '');
     if (digitos.isEmpty) {
-      return 'Introduzo número de telemóvel.';
+      return 'Escreve o número de telemóvel.';
     }
     if (digitos.length < 9) {
       return 'Número incompleto.';
@@ -42,6 +42,19 @@ abstract final class Validadores {
     }
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$').hasMatch(texto)) {
       return 'Email inválido. Confirma se está escrito como nome@exemplo.com.';
+    }
+    return null;
+  }
+
+  static const int tamanhoMinimoSenha = 8;
+
+  static String? validarSenha(String? valor) {
+    final String senha = valor ?? '';
+    if (senha.isEmpty) {
+      return 'Cria uma senha.';
+    }
+    if (senha.length < tamanhoMinimoSenha) {
+      return 'A senha precisa de pelo menos $tamanhoMinimoSenha caracteres.';
     }
     return null;
   }

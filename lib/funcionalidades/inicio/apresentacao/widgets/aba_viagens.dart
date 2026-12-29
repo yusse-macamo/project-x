@@ -15,7 +15,7 @@ class AbaViagens extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<Corrida>> historico = ref.watch(
+    final AsyncValue<List<ViagemPassada>> historico = ref.watch(
       historicoCorridasProvider,
     );
     return historico.when(
@@ -27,8 +27,8 @@ class AbaViagens extends ConsumerWidget {
         textoAcao: 'Tentar de novo',
         aoTocarAcao: () => ref.invalidate(historicoCorridasProvider),
       ),
-      data: (List<Corrida> corridas) {
-        if (corridas.isEmpty) {
+      data: (List<ViagemPassada> viagens) {
+        if (viagens.isEmpty) {
           return EstadoVazio(
             icone: Icons.route_outlined,
             titulo: 'Ainda sem viagens',
@@ -45,21 +45,23 @@ class AbaViagens extends ConsumerWidget {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 12),
-            for (final Corrida corrida in corridas)
+            for (final ViagemPassada viagem in viagens)
               Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   leading: IlustracaoVeiculo(
-                    tipo: corrida.pedido.tipoVeiculo,
+                    tipo: viagem.tipoVeiculo,
                     tamanho: 32,
                   ),
-                  title: Text(corrida.pedido.destinoNome),
+                  title: Text(viagem.destinoNome),
                   subtitle: Text(
-                    '${corrida.pedido.tipoVeiculo.nome} · '
-                    '${formatarKm(corrida.distanciaKm)}',
+                    '${formatarData(viagem.data)} · '
+                    '${viagem.tipoVeiculo.nome} · '
+                    '${formatarKm(viagem.distanciaKm)}'
+                    '${viagem.motoqueiroNome == null ? '' : ' · ${viagem.motoqueiroNome}'}',
                   ),
                   trailing: Text(
-                    formatarMt(corrida.preco),
+                    formatarMt(viagem.preco),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),

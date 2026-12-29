@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/controladores/controlador_autenticacao.dart';
+import 'package:project_x/funcionalidades/autenticacao/dominio/utilizador.dart';
 import 'package:project_x/funcionalidades/corrida/dados/repositorio_corrida.dart';
 import 'package:project_x/funcionalidades/corrida/dominio/corrida.dart';
 import 'package:project_x/funcionalidades/inicio/dados/repositorio_precos.dart';
@@ -12,11 +14,19 @@ import 'package:project_x/funcionalidades/localizacao/dominio/coordenada.dart';
 import 'package:project_x/funcionalidades/localizacao/dominio/local.dart';
 import 'package:project_x/funcionalidades/voz/dominio/nota_voz.dart';
 
-enum FaseCorrida { semCorrida, motoqueiroACaminho, emViagem, avaliacao }
+enum FaseCorrida {
+  semCorrida,
+  aProcurar,
+  motoqueiroACaminho,
+  emViagem,
+  avaliacao,
+}
 
 class EstadoCorrida {
   const EstadoCorrida({
     this.fase = FaseCorrida.semCorrida,
+    this.enviado,
+    this.pedido,
     this.corrida,
     this.tipoVeiculo = TipoVeiculo.mota,
     this.comCarga = false,
@@ -31,6 +41,12 @@ class EstadoCorrida {
   });
 
   final FaseCorrida fase;
+
+  /// O pedido feito ao servidor, ainda sem motorista.
+  final PedidoEnviado? enviado;
+  final PedidoCorrida? pedido;
+
+  /// Só existe depois de um motorista aceitar.
   final Corrida? corrida;
   final TipoVeiculo tipoVeiculo;
   final bool comCarga;
@@ -45,6 +61,8 @@ class EstadoCorrida {
 
   EstadoCorrida copiarCom({
     FaseCorrida? fase,
+    PedidoEnviado? enviado,
+    PedidoCorrida? pedido,
     Corrida? corrida,
     TipoVeiculo? tipoVeiculo,
     bool? comCarga,
@@ -60,6 +78,8 @@ class EstadoCorrida {
   }) {
     return EstadoCorrida(
       fase: fase ?? this.fase,
+      enviado: enviado ?? this.enviado,
+      pedido: pedido ?? this.pedido,
       corrida: corrida ?? this.corrida,
       tipoVeiculo: tipoVeiculo ?? this.tipoVeiculo,
       comCarga: comCarga ?? this.comCarga,
@@ -73,25 +93,46 @@ class EstadoCorrida {
       erro: limparErro ? null : (erro ?? this.erro),
     );
   }
+
+  /// Só as escolhas do passageiro, para o próximo pedido.
+  EstadoCorrida limpo({String? erro}) => EstadoCorrida(
+    tipoVeiculo: tipoVeiculo,
+    formaPagamento: formaPagamento,
+    notaPagamento: notaPagamento,
+    erro: erro,
+  );
 }
 
+/// A corrida é conduzida pelo servidor: depois de pedir, o passageiro só
+/// acompanha. Aceitar, iniciar (com o código) e terminar são do motorista;
+/// cada mudança chega por [RepositorioCorrida.acompanhar] e muda a fase.
 class ControladorCorrida extends Notifier<EstadoCorrida> {
   static const Coordenada _centroVilankulos = Coordenada(
     latitude: -21.9833,
     longitude: 35.3167,
   );
 
-  StreamSubscription<AproximacaoMotoqueiro>? _subAproximacao;
-  StreamSubscription<ProgressoViagem>? _subProgresso;
+  /// Depois disto, sem motorista, o pedido é cancelado.
+  static const Duration _esperaMaxima = Duration(minutes: 5);
+
+  StreamSubscription<SituacaoCorrida>? _subSituacao;
+  Timer? _limiteProcura;
+  SituacaoCorrida? _ultimaSituacao;
+  bool _aCarregarDetalhes = false;
 
   @override
   EstadoCorrida build() {
-    ref.watch(
+    // Só o id e o tipo: guardar o nome não pode apagar a corrida a meio.
+    final (String?, TipoUtilizador?) sessao = ref.watch(
       controladorAutenticacaoProvider.select(
-        (EstadoAutenticacao estado) => estado.utilizador?.id,
+        (EstadoAutenticacao estado) =>
+            (estado.utilizador?.id, estado.utilizador?.tipo),
       ),
     );
-    ref.onDispose(_cancelarSubscricoes);
+    ref.onDispose(_pararAcompanhamento);
+    if (sessao.$1 != null && sessao.$2 == TipoUtilizador.passageiro) {
+      Future<void>.microtask(_retomar);
+    }
     return const EstadoCorrida();
   }
 
@@ -101,13 +142,17 @@ class ControladorCorrida extends Notifier<EstadoCorrida> {
 
   double? get extraCargaMt => ref.read(repositorioPrecosProvider).extraCargaMt;
 
-  void _cancelarSubscricoes() {
-    _subAproximacao?.cancel();
-    _subProgresso?.cancel();
+  void _pararAcompanhamento() {
+    _subSituacao?.cancel();
+    _subSituacao = null;
+    _limiteProcura?.cancel();
+    _limiteProcura = null;
+    _ultimaSituacao = null;
+    _aCarregarDetalhes = false;
   }
 
   /// Preço a mostrar antes de pedir: a estimativa com o suplemento que o
-  /// repositório indicar. O valor final vem sempre em [Corrida.preco].
+  /// repositório indicar. O valor final vem sempre do servidor.
   double? precoApresentado(Map<TipoVeiculo, double>? precos, TipoVeiculo tipo) {
     final double? base = precos?[tipo];
     if (base == null) {
@@ -136,6 +181,23 @@ class ControladorCorrida extends Notifier<EstadoCorrida> {
 
   void limparErro() => state = state.copiarCom(limparErro: true);
 
+  Future<void> _retomar() async {
+    if (state.fase != FaseCorrida.semCorrida) {
+      return;
+    }
+    final ({PedidoEnviado enviado, PedidoCorrida pedido})? ativa =
+        await _repositorio.corridaAtiva();
+    if (ativa == null || state.fase != FaseCorrida.semCorrida) {
+      return;
+    }
+    state = state.copiarCom(
+      fase: FaseCorrida.aProcurar,
+      enviado: ativa.enviado,
+      pedido: ativa.pedido,
+    );
+    _acompanhar(ativa.enviado.id);
+  }
+
   Future<void> pedir({required String origemNome}) async {
     final EstadoMapa mapa = ref.read(controladorMapaProvider);
     final Local? destino = mapa.destino;
@@ -153,122 +215,198 @@ class ControladorCorrida extends Notifier<EstadoCorrida> {
       );
       return;
     }
+    final PedidoCorrida pedido = PedidoCorrida(
+      origem: mapa.posicaoAtual ?? _centroVilankulos,
+      origemNome: origemNome,
+      destino: destino.coordenada,
+      destinoNome: destino.nome,
+      tipoVeiculo: state.tipoVeiculo,
+      modoPreco: mapa.modoPreco,
+      comCarga: state.comCarga,
+      temBarco: state.temBarco,
+      formaPagamento: state.formaPagamento,
+      notaPagamento: emDinheiro ? state.notaPagamento : null,
+      notaVoz: state.notaVoz,
+    );
     state = state.copiarCom(aProcessar: true, limparErro: true);
     try {
-      final Corrida corrida = await _repositorio.pedir(
-        PedidoCorrida(
-          origem: mapa.posicaoAtual ?? _centroVilankulos,
-          origemNome: origemNome,
-          destino: destino.coordenada,
-          destinoNome: destino.nome,
-          tipoVeiculo: state.tipoVeiculo,
-          modoPreco: mapa.modoPreco,
-          comCarga: state.comCarga,
-          temBarco: state.temBarco,
-          formaPagamento: state.formaPagamento,
-          notaPagamento: emDinheiro ? state.notaPagamento : null,
-          notaVoz: state.notaVoz,
-        ),
-      );
+      final PedidoEnviado enviado = await _repositorio.pedir(pedido);
       state = state.copiarCom(
-        fase: FaseCorrida.motoqueiroACaminho,
-        corrida: corrida,
+        fase: FaseCorrida.aProcurar,
+        enviado: enviado,
+        pedido: pedido,
         aProcessar: false,
       );
-      _subAproximacao = _repositorio
-          .aproximacao(corrida)
-          .listen(
-            (AproximacaoMotoqueiro valor) =>
-                state = state.copiarCom(aproximacao: valor),
-          );
+      _acompanhar(enviado.id);
     } on ExcecaoCorrida catch (e) {
       state = state.copiarCom(aProcessar: false, erro: e.mensagem);
     }
   }
 
+  void _acompanhar(String corridaId) {
+    _pararAcompanhamento();
+    _limiteProcura = Timer(_esperaMaxima, _desistirDeProcurar);
+    _subSituacao = _repositorio.acompanhar(corridaId).listen(_aoMudar);
+  }
+
+  Future<void> _desistirDeProcurar() async {
+    final String? id = state.enviado?.id;
+    if (state.fase != FaseCorrida.aProcurar || id == null) {
+      return;
+    }
+    try {
+      await _repositorio.cancelar(id);
+    } on ExcecaoCorrida {
+      // Se entretanto alguém aceitou, o acompanhamento trata disso.
+      return;
+    }
+    _voltarAoInicio(
+      erro:
+          'Nenhum motorista aceitou a tempo. Tenta de novo ou escolhe outro '
+          'veículo.',
+      limparDestino: false,
+    );
+  }
+
+  void _aoMudar(SituacaoCorrida situacao) {
+    _ultimaSituacao = situacao;
+    final bool precisaDeMotorista =
+        situacao.estado == EstadoServidorCorrida.aceite ||
+        situacao.estado == EstadoServidorCorrida.emCurso ||
+        situacao.estado == EstadoServidorCorrida.terminada;
+    if (precisaDeMotorista && state.corrida == null) {
+      _carregarDetalhes();
+      return;
+    }
+    _aplicar(situacao);
+  }
+
+  Future<void> _carregarDetalhes() async {
+    final PedidoEnviado? enviado = state.enviado;
+    final PedidoCorrida? pedido = state.pedido;
+    if (_aCarregarDetalhes || enviado == null || pedido == null) {
+      return;
+    }
+    _aCarregarDetalhes = true;
+    try {
+      final Corrida corrida = await _repositorio.detalhes(enviado, pedido);
+      if (state.enviado?.id != enviado.id) {
+        return;
+      }
+      _limiteProcura?.cancel();
+      state = state.copiarCom(corrida: corrida);
+      final SituacaoCorrida? ultima = _ultimaSituacao;
+      if (ultima != null) {
+        _aplicar(ultima);
+      }
+    } on ExcecaoCorrida {
+      // Tenta de novo na próxima consulta.
+    } finally {
+      _aCarregarDetalhes = false;
+    }
+  }
+
+  void _aplicar(SituacaoCorrida situacao) {
+    final Corrida? corrida = state.corrida;
+    final Coordenada? posicao = situacao.posicaoMotoqueiro;
+    switch (situacao.estado) {
+      case EstadoServidorCorrida.pedida:
+        return;
+      case EstadoServidorCorrida.aceite:
+        if (corrida == null) {
+          return;
+        }
+        state = state.copiarCom(
+          fase: FaseCorrida.motoqueiroACaminho,
+          aproximacao: posicao == null
+              ? null
+              : AproximacaoMotoqueiro(
+                  metros: posicao.distanciaEmMetrosAte(corrida.pedido.origem),
+                  posicao: posicao,
+                ),
+        );
+      case EstadoServidorCorrida.emCurso:
+        if (corrida == null) {
+          return;
+        }
+        state = state.copiarCom(
+          fase: FaseCorrida.emViagem,
+          corrida: corrida.iniciadaEm == null
+              ? corrida.copiarCom(
+                  iniciadaEm: situacao.iniciadaEm ?? DateTime.now(),
+                )
+              : null,
+          progresso: posicao == null ? null : _progresso(corrida, posicao),
+        );
+      case EstadoServidorCorrida.terminada:
+        if (corrida == null) {
+          return;
+        }
+        _subSituacao?.cancel();
+        _subSituacao = null;
+        state = state.copiarCom(
+          fase: FaseCorrida.avaliacao,
+          corrida: corrida.copiarCom(
+            preco: situacao.preco,
+            concluidaEm: DateTime.now(),
+          ),
+          aProcessar: false,
+        );
+      case EstadoServidorCorrida.cancelada:
+        if (situacao.canceladaPorMim) {
+          return;
+        }
+        _voltarAoInicio(
+          erro: situacao.semMotorista
+              ? 'Nenhum motorista aceitou a tempo. Tenta de novo.'
+              : 'A viagem foi cancelada pelo motorista. Pede outra.',
+          limparDestino: false,
+        );
+    }
+  }
+
+  ProgressoViagem _progresso(Corrida corrida, Coordenada posicao) {
+    final double total = max(
+      1,
+      corrida.pedido.origem.distanciaEmMetrosAte(corrida.pedido.destino),
+    );
+    final double falta = posicao.distanciaEmMetrosAte(corrida.pedido.destino);
+    return ProgressoViagem(
+      fracao: (1 - falta / total).clamp(0, 1),
+      kmRestantes: falta / 1000,
+      posicao: posicao,
+    );
+  }
+
   Future<void> cancelar() async {
-    final Corrida? corrida = state.corrida;
-    if (corrida == null || state.aProcessar) {
+    final String? id = state.enviado?.id;
+    if (id == null || state.aProcessar) {
       return;
     }
+    final bool aindaAProcurar = state.fase == FaseCorrida.aProcurar;
     state = state.copiarCom(aProcessar: true, limparErro: true);
     try {
-      await _repositorio.cancelar(corrida);
-      _terminarFluxo();
-    } catch (_) {
-      state = state.copiarCom(
-        aProcessar: false,
-        erro: 'Não foi possível cancelar. Tenta de novo.',
-      );
+      await _repositorio.cancelar(id);
+      _voltarAoInicio(limparDestino: !aindaAProcurar);
+    } on ExcecaoCorrida catch (e) {
+      state = state.copiarCom(aProcessar: false, erro: e.mensagem);
     }
   }
 
-  Future<void> confirmarSubida() async {
-    final Corrida? corrida = state.corrida;
-    if (corrida == null || state.aProcessar) {
-      return;
-    }
-    state = state.copiarCom(aProcessar: true, limparErro: true);
-    try {
-      final Corrida atualizada = await _repositorio.confirmarSubida(corrida);
-      unawaited(_subAproximacao?.cancel());
-      state = state.copiarCom(
-        fase: FaseCorrida.emViagem,
-        corrida: atualizada,
-        aProcessar: false,
-      );
-      _subProgresso = _repositorio
-          .progresso(atualizada)
-          .listen(
-            (ProgressoViagem valor) =>
-                state = state.copiarCom(progresso: valor),
-          );
-    } catch (_) {
-      state = state.copiarCom(
-        aProcessar: false,
-        erro: 'Não foi possível confirmar. Tenta de novo.',
-      );
-    }
-  }
-
-  Future<void> adicionarParagem(Local local) async {
+  /// Só na app: o servidor ainda não guarda paragens nem muda o preço.
+  void adicionarParagem(Local local) {
     final Corrida? corrida = state.corrida;
     if (corrida == null) {
       return;
     }
-    try {
-      final Corrida atualizada = await _repositorio.adicionarParagem(
-        corrida,
-        ParagemPercurso(nome: local.nome, coordenada: local.coordenada),
-      );
-      state = state.copiarCom(corrida: atualizada);
-    } catch (_) {
-      state = state.copiarCom(
-        erro: 'Não foi possível juntar a paragem. Tenta de novo.',
-      );
-    }
-  }
-
-  Future<void> concluir() async {
-    final Corrida? corrida = state.corrida;
-    if (corrida == null || state.aProcessar) {
-      return;
-    }
-    state = state.copiarCom(aProcessar: true, limparErro: true);
-    try {
-      final Corrida concluida = await _repositorio.concluir(corrida);
-      unawaited(_subProgresso?.cancel());
-      state = state.copiarCom(
-        fase: FaseCorrida.avaliacao,
-        corrida: concluida,
-        aProcessar: false,
-      );
-    } catch (_) {
-      state = state.copiarCom(
-        aProcessar: false,
-        erro: 'Não foi possível terminar a viagem. Tenta de novo.',
-      );
-    }
+    state = state.copiarCom(
+      corrida: corrida.copiarCom(
+        paragens: <ParagemPercurso>[
+          ...corrida.paragens,
+          ParagemPercurso(nome: local.nome, coordenada: local.coordenada),
+        ],
+      ),
+    );
   }
 
   Future<void> avaliar({
@@ -292,16 +430,28 @@ class ControladorCorrida extends Notifier<EstadoCorrida> {
           comentario: comentario,
         ),
       );
-      _terminarFluxo();
-    } catch (_) {
-      state = state.copiarCom(
-        aProcessar: false,
-        erro: 'Não foi possível enviar a avaliação. Tenta de novo.',
-      );
+      _voltarAoInicio();
+    } on ExcecaoCorrida catch (e) {
+      state = state.copiarCom(aProcessar: false, erro: e.mensagem);
     }
   }
 
-  void saltarAvaliacao() => _terminarFluxo();
+  void saltarAvaliacao() => _voltarAoInicio();
+
+  /// Regista o alerta no servidor com a posição mais recente. Devolve
+  /// `false` se não conseguiu (sem rede): o ecrã continua a mostrar os
+  /// números de emergência.
+  Future<bool> registarSos() async {
+    final Coordenada? posicao =
+        state.progresso?.posicao ??
+        ref.read(controladorMapaProvider).posicaoAtual;
+    try {
+      await _repositorio.registarSos(state.enviado?.id, posicao);
+      return true;
+    } on ExcecaoCorrida {
+      return false;
+    }
+  }
 
   /// Texto para a família acompanhar. Não inclui o código de subida.
   String textoPartilha() {
@@ -309,16 +459,20 @@ class ControladorCorrida extends Notifier<EstadoCorrida> {
     if (corrida == null) {
       return '';
     }
-    return 'Estou a caminho de ${corrida.pedido.destinoNome} com a ROTA. '
-        'Colete nº ${corrida.motoqueiro.numeroColete}, '
-        '${corrida.motoqueiro.descricaoVeiculo}, '
-        'matrícula ${corrida.motoqueiro.matricula}.';
+    final MotoqueiroAtribuido m = corrida.motoqueiro;
+    final String? colete = m.numeroColete;
+    return 'Estou a caminho de ${corrida.pedido.destinoNome} com a All with us. '
+        'Motorista: ${m.nome}. '
+        '${colete == null ? '' : 'Colete nº $colete, '}'
+        '${m.descricaoVeiculo}, matrícula ${m.matricula}.';
   }
 
-  void _terminarFluxo() {
-    _cancelarSubscricoes();
-    ref.read(controladorMapaProvider.notifier).limparDestino();
-    state = const EstadoCorrida();
+  void _voltarAoInicio({String? erro, bool limparDestino = true}) {
+    _pararAcompanhamento();
+    if (limparDestino) {
+      ref.read(controladorMapaProvider.notifier).limparDestino();
+    }
+    state = state.limpo(erro: erro);
   }
 }
 
@@ -326,8 +480,8 @@ final NotifierProvider<ControladorCorrida, EstadoCorrida>
 controladorCorridaProvider =
     NotifierProvider<ControladorCorrida, EstadoCorrida>(ControladorCorrida.new);
 
-final FutureProvider<List<Corrida>> historicoCorridasProvider =
-    FutureProvider<List<Corrida>>((Ref ref) {
+final FutureProvider<List<ViagemPassada>> historicoCorridasProvider =
+    FutureProvider<List<ViagemPassada>>((Ref ref) {
       ref.watch(controladorCorridaProvider.select((EstadoCorrida e) => e.fase));
       return ref.read(repositorioCorridaProvider).historico();
     });

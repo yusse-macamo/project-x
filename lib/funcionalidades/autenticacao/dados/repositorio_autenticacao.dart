@@ -2,22 +2,39 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:project_x/funcionalidades/autenticacao/dominio/canal_codigo.dart';
+import 'package:project_x/funcionalidades/autenticacao/dominio/cidade.dart';
 import 'package:project_x/funcionalidades/autenticacao/dominio/utilizador.dart';
 import 'package:project_x/nucleo/configuracao/configuracao_supabase.dart';
 import 'package:project_x/nucleo/supabase/cliente_supabase.dart';
 
+typedef ContaDeTeste = ({String rotulo, String email, String senha});
+
 abstract interface class RepositorioAutenticacao {
-  /// Código que funciona sempre, só nas implementações de teste. `null`
-  /// quando o código chega mesmo por SMS ou WhatsApp.
-  String? get codigoDeTeste;
+  /// Contas que já existem sem serem criadas, só na implementação simulada
+  /// (a memória perde-se ao fechar a app). Vazia com o servidor real.
+  List<ContaDeTeste> get contasDeTeste;
 
   Future<Utilizador?> sessaoAtual();
-  Future<void> pedirCodigo(String telefone, {required CanalCodigo canal});
-  Future<Utilizador> confirmarCodigo({
-    required String telefone,
-    required String codigo,
+
+  /// Devolve `null` quando a conta foi criada mas o email ainda tem de ser
+  /// confirmado antes de entrar.
+  Future<Utilizador?> criarConta({
+    required String nome,
+    required String email,
+    required String senha,
+    required Cidade cidade,
   });
+  Future<Utilizador> entrar({required String email, required String senha});
+
+  /// Envia um email com o link para criar uma senha nova.
+  Future<void> pedirNovaSenha(String email);
+
+  /// Avisa quando a pessoa entrou pelo link de "senha nova": a app tem de
+  /// lhe pedir a senha nova antes de a deixar continuar.
+  Stream<void> get pedidosNovaSenha;
+
+  /// Muda a senha de quem tem sessão (depois do link de recuperação).
+  Future<void> definirNovaSenha(String senha);
   Future<Utilizador> guardarNome({
     required Utilizador utilizador,
     required String nome,
@@ -30,13 +47,78 @@ abstract interface class RepositorioAutenticacao {
 }
 
 class RepositorioAutenticacaoSimulado implements RepositorioAutenticacao {
-  static const String _codigoValido = '123456';
   static const Duration _atraso = Duration(milliseconds: 900);
+  static const ContaDeTeste _contaCliente = (
+    rotulo: 'Cliente',
+    email: 'teste@allwithus.co.mz',
+    senha: '12345678',
+  );
+  static const ContaDeTeste _contaMaster = (
+    rotulo: 'Admin master',
+    email: 'admin@allwithus.co.mz',
+    senha: '12345678',
+  );
 
   Utilizador? _sessao;
+  final Map<String, ({String senha, Utilizador utilizador})> _contas =
+      <String, ({String senha, Utilizador utilizador})>{
+        _contaCliente.email: (
+          senha: _contaCliente.senha,
+          utilizador: Utilizador(
+            id: 'utilizador-${_contaCliente.email}',
+            telefone: '',
+            email: _contaCliente.email,
+            nome: 'Conta de Teste',
+            cidade: Cidade.vilankulos,
+            tipo: TipoUtilizador.passageiro,
+          ),
+        ),
+        _contaMaster.email: (
+          senha: _contaMaster.senha,
+          utilizador: Utilizador(
+            id: 'utilizador-${_contaMaster.email}',
+            telefone: '',
+            email: _contaMaster.email,
+            nome: 'Admin Master',
+            cidade: Cidade.vilankulos,
+            tipo: TipoUtilizador.passageiro,
+            administracao: PapelAdministracao.master,
+          ),
+        ),
+      };
 
   @override
-  String? get codigoDeTeste => _codigoValido;
+  List<ContaDeTeste> get contasDeTeste => const <ContaDeTeste>[
+    _contaCliente,
+    _contaMaster,
+  ];
+
+  @override
+  Future<Utilizador?> criarConta({
+    required String nome,
+    required String email,
+    required String senha,
+    required Cidade cidade,
+  }) async {
+    await Future<void>.delayed(_atraso);
+    final String chave = email.trim().toLowerCase();
+    if (_contas.containsKey(chave)) {
+      throw const ExcecaoAutenticacao(
+        'Já existe uma conta com este email. Entra com a tua senha.',
+      );
+    }
+    final Utilizador utilizador = Utilizador(
+      id: 'utilizador-$chave',
+      telefone: '',
+      email: chave,
+      nome: nome,
+      cidade: cidade,
+      tipo: TipoUtilizador.passageiro,
+    );
+    _contas[chave] = (senha: senha, utilizador: utilizador);
+    _sessao = utilizador;
+    return utilizador;
+  }
 
   @override
   Future<Utilizador?> sessaoAtual() async {
@@ -45,28 +127,39 @@ class RepositorioAutenticacaoSimulado implements RepositorioAutenticacao {
   }
 
   @override
-  Future<void> pedirCodigo(
-    String telefone, {
-    required CanalCodigo canal,
+  Future<Utilizador> entrar({
+    required String email,
+    required String senha,
   }) async {
+    await Future<void>.delayed(_atraso);
+    final ({String senha, Utilizador utilizador})? conta =
+        _contas[email.trim().toLowerCase()];
+    if (conta == null || conta.senha != senha) {
+      throw const ExcecaoAutenticacao(
+        'Email ou senha incorretos. Confirma e tenta de novo.',
+      );
+    }
+    _sessao = conta.utilizador;
+    return conta.utilizador;
+  }
+
+  @override
+  Future<void> pedirNovaSenha(String email) async {
     await Future<void>.delayed(_atraso);
   }
 
   @override
-  Future<Utilizador> confirmarCodigo({
-    required String telefone,
-    required String codigo,
-  }) async {
+  Stream<void> get pedidosNovaSenha => const Stream<void>.empty();
+
+  @override
+  Future<void> definirNovaSenha(String senha) async {
     await Future<void>.delayed(_atraso);
-    if (codigo != _codigoValido) {
-      throw const ExcecaoAutenticacao('Código incorreto. Tenta de novo.');
+    final Utilizador? sessao = _sessao;
+    final String? email = sessao?.email;
+    if (sessao == null || email == null) {
+      throw const ExcecaoAutenticacao('A tua sessão terminou. Entra de novo.');
     }
-    final Utilizador utilizador = Utilizador(
-      id: 'utilizador-$telefone',
-      telefone: telefone,
-    );
-    _sessao = utilizador;
-    return utilizador;
+    _contas[email] = (senha: senha, utilizador: sessao);
   }
 
   @override
@@ -110,7 +203,7 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
   final SupabaseClient _cliente;
 
   @override
-  String? get codigoDeTeste => null;
+  List<ContaDeTeste> get contasDeTeste => const <ContaDeTeste>[];
 
   @override
   Future<Utilizador?> sessaoAtual() {
@@ -124,38 +217,84 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
   }
 
   @override
-  Future<void> pedirCodigo(String telefone, {required CanalCodigo canal}) {
-    return _protegido(
-      () => _cliente.auth.signInWithOtp(
-        phone: telefoneServidor(telefone),
-        channel: switch (canal) {
-          CanalCodigo.sms => OtpChannel.sms,
-          CanalCodigo.whatsapp => OtpChannel.whatsapp,
-        },
-      ),
-      porOmissao: 'Não foi possível enviar o código. Tenta de novo.',
-    );
+  Future<Utilizador?> criarConta({
+    required String nome,
+    required String email,
+    required String senha,
+    required Cidade cidade,
+  }) {
+    return _protegido(() async {
+      final AuthResponse resposta = await _cliente.auth.signUp(
+        email: email.trim().toLowerCase(),
+        password: senha,
+        data: <String, Object?>{'nome': nome, 'cidade': cidade.codigo},
+        emailRedirectTo: _enderecoRetorno,
+      );
+      final User? utilizador = resposta.user;
+      if (resposta.session == null || utilizador == null) {
+        return null;
+      }
+      await _cliente
+          .from('perfis')
+          .update(<String, Object?>{
+            'nome': nome,
+            'papel': _papelServidor[TipoUtilizador.passageiro],
+          })
+          .eq('id', utilizador.id);
+      return _carregar(utilizador);
+    }, porOmissao: 'Não foi possível criar a conta. Tenta de novo.');
   }
 
   @override
-  Future<Utilizador> confirmarCodigo({
-    required String telefone,
-    required String codigo,
-  }) {
+  Future<Utilizador> entrar({required String email, required String senha}) {
     return _protegido(() async {
-      final AuthResponse resposta = await _cliente.auth.verifyOTP(
-        phone: telefoneServidor(telefone),
-        token: codigo,
-        type: OtpType.sms,
+      final AuthResponse resposta = await _cliente.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: senha,
       );
       final User? utilizador = resposta.user;
       if (utilizador == null) {
         throw const ExcecaoAutenticacao(
-          'Não foi possível confirmar o código. Pede um novo código.',
+          'Não foi possível entrar. Tenta de novo.',
         );
       }
       return _carregar(utilizador);
-    }, porOmissao: 'Não foi possível confirmar o código. Tenta de novo.');
+    }, porOmissao: 'Não foi possível entrar. Tenta de novo.');
+  }
+
+  @override
+  Future<void> pedirNovaSenha(String email) {
+    return _protegido(
+      () => _cliente.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo: _enderecoRetorno,
+      ),
+      porOmissao: 'Não foi possível enviar o email. Tenta de novo.',
+    );
+  }
+
+  @override
+  Stream<void> get pedidosNovaSenha => _cliente.auth.onAuthStateChange
+      .where((AuthState e) => e.event == AuthChangeEvent.passwordRecovery)
+      .map((AuthState _) {});
+
+  @override
+  Future<void> definirNovaSenha(String senha) {
+    return _protegido(
+      () => _cliente.auth.updateUser(UserAttributes(password: senha)),
+      porOmissao: 'Não foi possível guardar a senha nova. Tenta de novo.',
+    );
+  }
+
+  /// Para onde voltam os links dos emails (confirmar conta, senha nova). No
+  /// browser, a própria app, onde quer que esteja publicada (incluindo
+  /// `/app/`); no telemóvel ainda não há link próprio, por isso fica o
+  /// "Site URL" do projeto.
+  static String? get _enderecoRetorno {
+    if (!kIsWeb) {
+      return null;
+    }
+    return '${Uri.base.origin}${Uri.base.path}';
   }
 
   @override
@@ -209,9 +348,33 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
           )
           .firstOrNull
           ?.key,
-      nome: perfil?['nome'] as String?,
+      // Quem confirmou o email antes de entrar ainda não tem o nome no perfil.
+      nome:
+          perfil?['nome'] as String? ??
+          utilizador.userMetadata?['nome'] as String?,
       urlFoto: perfil?['url_foto'] as String?,
+      email: utilizador.email,
+      cidade: Cidade.deCodigo(utilizador.userMetadata?['cidade']),
+      administracao: await _papelAdministracao(),
     );
+  }
+
+  /// Sem a migração 000009 aplicada a função não existe: a pessoa entra na
+  /// mesma, só sem painel de administração.
+  Future<PapelAdministracao?> _papelAdministracao() async {
+    try {
+      final Object? papel = await _cliente.rpc<Object?>(
+        'meu_papel_administracao',
+      );
+      return switch (papel) {
+        'master' => PapelAdministracao.master,
+        'admin' => PapelAdministracao.administrador,
+        _ => null,
+      };
+    } catch (erro) {
+      debugPrint('meu_papel_administracao: $erro');
+      return null;
+    }
   }
 
   Future<T> _protegido<T>(

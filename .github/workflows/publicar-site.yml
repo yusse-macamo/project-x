@@ -1,4 +1,4 @@
-# Publica o site da ROTA no Cloudflare Pages a cada push para `main`:
+# Publica o site da All with us no Cloudflare Pages a cada push para `main`:
 #   /       página de apresentação (pasta site/)
 #   /app/   a app Flutter compilada para web, ligada ao mesmo Supabase
 #
@@ -7,7 +7,7 @@
 #   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
 # Variáveis (mesmo sítio → Variables):
 #   CONTACTO_EMAIL    obrigatória: email da política de privacidade
-#   CLOUDFLARE_PROJETO opcional, por omissão "rota"
+#   CLOUDFLARE_PROJETO opcional, por omissão "allwithus"
 #   ENDERECO_SITE      opcional, por omissão https://<projeto>.pages.dev
 #                      (muda-a quando ligares um domínio próprio)
 
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PROJETO: ${{ vars.CLOUDFLARE_PROJETO || 'rota' }}
+      PROJETO: ${{ vars.CLOUDFLARE_PROJETO || 'allwithus' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +94,18 @@ jobs:
             exit 1
           fi
           echo "Site: $endereco"
+          echo "ENDERECO=$endereco" >> "$GITHUB_ENV"
+
+      - name: Gerar o QR do site
+        run: |
+          python3 -m venv /tmp/qr
+          /tmp/qr/bin/pip install --quiet "segno>=1.6,<2"
+          /tmp/qr/bin/python - <<'PY'
+          import os, segno
+          qr = segno.make(os.environ['ENDERECO'] + '/', error='m')
+          qr.save('dist/qr.svg', scale=8, border=2, dark='#0B1E4F', light='#FFFFFF')
+          qr.save('dist/qr.png', scale=20, border=2, dark='#0B1E4F', light='#FFFFFF')
+          PY
 
       # Só tem efeito na primeira vez; depois falha por o projeto já existir.
       - name: Criar o projeto no Cloudflare Pages (se ainda não existir)

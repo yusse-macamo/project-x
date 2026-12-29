@@ -134,8 +134,10 @@ class EcraPedidoMotoqueiro extends ConsumerWidget {
                                       child: _TextoCartao(
                                         titulo: pedido.passageiroNome,
                                         subtitulo:
-                                            '★ ${formatarAvaliacao(pedido.passageiroAvaliacao)} '
-                                            'como passageiro',
+                                            pedido.passageiroAvaliacao == null
+                                            ? 'Passageiro novo'
+                                            : '★ ${formatarAvaliacao(pedido.passageiroAvaliacao!)} '
+                                                  'como passageiro',
                                       ),
                                     ),
                                     _TextoCartao(

@@ -20,23 +20,72 @@ import 'package:project_x/rotas/rotas_app.dart';
 class EcraEmViagem extends ConsumerWidget {
   const EcraEmViagem({super.key});
 
-  // O alerta ainda não chega a ninguém: o ecrã tem de o dizer, para ninguém
-  // ficar à espera de uma ajuda que não vem.
-  Future<void> _mostrarSos(BuildContext context) {
-    return showDialog<void>(
+  /// Regista o alerta na Vila Rota (com a posição) e mostra logo os
+  /// números de emergência: a ajuda imediata é sempre a das autoridades.
+  Future<void> _mostrarSos(BuildContext context, WidgetRef ref) async {
+    final Future<bool> registo = ref
+        .read(controladorCorridaProvider.notifier)
+        .registarSos();
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (BuildContext contexto) => AlertDialog(
-        title: const Text('SOS ainda não está ligado'),
-        content: const Text(
-          'Este botão ainda não envia nenhum alerta. Se estiveres em perigo, '
-          'liga já para as autoridades ou para alguém de confiança.',
-        ),
-        actions: <Widget>[
-          FilledButton(
-            onPressed: () => Navigator.of(contexto).pop(),
-            child: const Text('Percebi'),
+      showDragHandle: true,
+      builder: (BuildContext contexto) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'Precisas de ajuda?',
+                style: Theme.of(
+                  contexto,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              FutureBuilder<bool>(
+                future: registo,
+                builder: (BuildContext _, AsyncSnapshot<bool> r) =>
+                    Text(switch (r.data) {
+                      null => 'A registar o alerta com a tua localização…',
+                      true =>
+                        'O alerta ficou registado na All with us com a tua '
+                            'localização. Se estás em perigo, liga já:',
+                      false =>
+                        'Sem internet: o alerta não foi registado. Se estás em '
+                            'perigo, liga já:',
+                    }),
+              ),
+              const SizedBox(height: 16),
+              for (final (String nome, String numero, IconData icone)
+                  in const <(String, String, IconData)>[
+                    ('Polícia', '119', Icons.local_police_outlined),
+                    ('Ambulância', '117', Icons.medical_services_outlined),
+                    ('Bombeiros', '198', Icons.local_fire_department_outlined),
+                  ]) ...<Widget>[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: CoresApp.sos,
+                    foregroundColor: CoresApp.branco,
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: () => ligarOuCopiar(contexto, numero),
+                  icon: Icon(icone),
+                  label: Text('Ligar à $nome ($numero)'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton.icon(
+                onPressed: () => partilharOuCopiar(
+                  contexto,
+                  ref.read(controladorCorridaProvider.notifier).textoPartilha(),
+                ),
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Partilhar a viagem com a família'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -44,9 +93,7 @@ class EcraEmViagem extends ConsumerWidget {
   Future<void> _adicionarParagem(BuildContext context, WidgetRef ref) async {
     final Local? local = await context.push<Local>(Rotas.pesquisaDestino);
     if (local != null) {
-      await ref
-          .read(controladorCorridaProvider.notifier)
-          .adicionarParagem(local);
+      ref.read(controladorCorridaProvider.notifier).adicionarParagem(local);
     }
   }
 
@@ -194,7 +241,7 @@ class EcraEmViagem extends ConsumerWidget {
                   side: BorderSide(color: CoresApp.creme, width: 3),
                 ),
               ),
-              onPressed: () => _mostrarSos(context),
+              onPressed: () => _mostrarSos(context, ref),
               child: const Text('SOS'),
             ),
           ),
@@ -265,17 +312,14 @@ class EcraEmViagem extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => copiarEAvisar(
-                      context,
-                      controlador.textoPartilha(),
-                      'Mensagem copiada. Cola-a no WhatsApp.',
-                    ),
+                    onPressed: () =>
+                        partilharOuCopiar(context, controlador.textoPartilha()),
                     icon: const Icon(
                       Icons.share_outlined,
                       color: CoresApp.primaria,
                     ),
                     label: const Text(
-                      'Enviar no WhatsApp',
+                      'Partilhar viagem',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -284,23 +328,22 @@ class EcraEmViagem extends ConsumerWidget {
             ),
           ],
         ),
-        rodape: IgnorePointer(
-          ignoring: estado.aProcessar,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: CoresApp.marinho,
-              foregroundColor: CoresApp.destaque,
+        rodape: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: CoresApp.marinho,
+            borderRadius: BorderRadius.circular(TemaApp.raioPequeno),
+          ),
+          child: Text(
+            corrida.troco == null
+                ? 'No fim, pagas ${formatarMt(corrida.preco)} por '
+                      '${corrida.pedido.formaPagamento.nome}'
+                : 'No fim, pagas ${formatarMt(corrida.preco)} em dinheiro',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: CoresApp.destaque,
+              fontWeight: FontWeight.w800,
             ),
-            onPressed: controlador.concluir,
-            child: estado.aProcessar
-                ? const SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: CoresApp.destaque,
-                    ),
-                  )
-                : Text('CHEGUEI · PAGAR ${formatarMt(corrida.preco)}'),
           ),
         ),
       ),

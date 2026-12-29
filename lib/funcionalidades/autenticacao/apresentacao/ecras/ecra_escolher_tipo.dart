@@ -139,7 +139,7 @@ class _EcraEscolherTipoState extends ConsumerState<EcraEscolherTipo> {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: <Widget>[
               Text(
-                'COMO QUERES USAR A ROTA?',
+                'COMO QUERES USAR A VILA ROTA?',
                 style: textos.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),

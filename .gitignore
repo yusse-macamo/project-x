@@ -47,3 +47,7 @@ app.*.map.json
 # Credenciais do Supabase (ver env/dev.exemplo.json)
 /env/*.json
 !/env/*.exemplo.json
+
+# Script com o email da conta master (pessoal)
+/supabase/definir_admin_master.sql
+/supabase/aplicar_administracao.sql

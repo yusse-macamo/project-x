@@ -3,28 +3,55 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ROTA — Mota, txopela e táxi em Inhambane</title>
-  <meta name="description" content="Pede mota, txopela ou táxi em Inhambane, Maxixe e Vilankulos. Vê o preço antes de confirmar e paga em dinheiro, M-Pesa ou e-Mola.">
-  <meta name="theme-color" content="#141B3D">
+  <title>All with us — Eventos, táxi e serviços em Vilankulos e Maputo</title>
+  <meta name="description" content="All with us: tudo num só lugar. Compra bilhetes para eventos em Vilankulos, pede táxi e encontra serviços moçambicanos numa só app. Paga por M-Pesa ou e-Mola.">
+  <meta name="keywords" content="All with us, allwithus, Vilankulos, Maputo, Inhambane, Moçambique, eventos, bilhetes, táxi, txopela, mototáxi, xitique, M-Pesa, e-Mola">
+  <meta name="theme-color" content="#0B1E4F">
   <link rel="canonical" href="__ENDERECO_SITE__/">
   <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/svg+xml" href="imagens/emblema.svg">
   <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 
   <meta property="og:type" content="website">
-  <meta property="og:locale" content="pt_MZ">
-  <meta property="og:title" content="ROTA — Mota, txopela e táxi em Inhambane">
-  <meta property="og:description" content="Pede a tua viagem em segundos e vê o preço antes de confirmar.">
+  <meta property="og:site_name" content="All with us">
+  <meta property="og:locale" content="pt_PT">
+  <meta property="og:title" content="All with us — Tudo num só lugar">
+  <meta property="og:description" content="Bilhetes para eventos, táxi e serviços em Vilankulos e Maputo, numa só app.">
   <meta property="og:url" content="__ENDERECO_SITE__/">
-  <meta property="og:image" content="__ENDERECO_SITE__/imagens/veiculos/txopela.jpg">
+  <meta property="og:image" content="__ENDERECO_SITE__/imagens/partilha.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="All with us — Tudo num só lugar">
+  <meta name="twitter:card" content="summary_large_image">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "TaxiService",
-    "name": "ROTA",
-    "url": "__ENDERECO_SITE__/",
-    "areaServed": ["Inhambane", "Maxixe", "Vilankulos"],
-    "provider": { "@type": "Organization", "name": "ROTA" }
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "__ENDERECO_SITE__/#organizacao",
+        "name": "All with us",
+        "alternateName": "AllWithUs",
+        "url": "__ENDERECO_SITE__/",
+        "logo": "__ENDERECO_SITE__/icones/Icon-512.png",
+        "slogan": "Tudo num só lugar",
+        "email": "__CONTACTO__",
+        "areaServed": [
+          { "@type": "City", "name": "Vilankulos" },
+          { "@type": "City", "name": "Maputo" }
+        ],
+        "address": { "@type": "PostalAddress", "addressLocality": "Vilankulos", "addressRegion": "Inhambane", "addressCountry": "MZ" }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "__ENDERECO_SITE__/#site",
+        "name": "All with us",
+        "url": "__ENDERECO_SITE__/",
+        "inLanguage": "pt",
+        "publisher": { "@id": "__ENDERECO_SITE__/#organizacao" }
+      }
+    ]
   }
   </script>
 
@@ -33,14 +60,15 @@
 <body>
   <header class="cabecalho">
     <div class="contentor">
-      <a class="marca" href="./" aria-label="ROTA, início">
-        <img src="icones/Icon-512.png" alt="" width="32" height="32">
-        ROTA
+      <a class="marca" href="./" aria-label="All with us, início">
+        <img src="imagens/emblema.svg" alt="" width="34" height="34">
+        <span>ALL <b>WITH</b> US</span>
       </a>
       <nav class="navegacao" aria-label="Principal">
-        <a class="ligacao" href="#como-funciona">Como funciona</a>
-        <a class="ligacao" href="#motoristas">Motoristas</a>
-        <a class="botao botao-principal botao-pequeno" href="app/">Pedir viagem</a>
+        <a class="ligacao" href="#servicos">Serviços</a>
+        <a class="ligacao" href="#eventos">Eventos</a>
+        <a class="ligacao" href="#partilhar">Partilhar</a>
+        <a class="botao botao-principal botao-pequeno" href="app/">Abrir a app</a>
       </nav>
     </div>
   </header>
@@ -49,176 +77,201 @@
     <section class="topo">
       <div class="contentor">
         <div>
-          <h1>A tua boleia em <span>Inhambane</span>.</h1>
-          <p class="lead">Mota, txopela ou táxi. Diz para onde vais, vê o preço e pede, tudo em segundos.</p>
+          <p class="lema">Tudo num só lugar</p>
+          <h1>Os serviços de <span>Moçambique</span>, numa só app.</h1>
+          <p class="lead">Compra bilhetes para os eventos de Vilankulos, pede táxi e, em breve, comida, farmácias, profissionais e o xitique. Paga por M-Pesa ou e-Mola.</p>
           <div class="acoes">
-            <a class="botao botao-principal" href="app/">Pedir viagem</a>
-            <a class="botao botao-secundario" href="#motoristas">Trabalhar como motorista</a>
+            <a class="botao botao-principal" href="app/">Abrir a app</a>
+            <a class="botao botao-secundario" href="#eventos">Ver como funcionam os bilhetes</a>
           </div>
-          <p class="aviso-teste" role="note">Em fase de testes: as viagens ainda não chamam motoristas reais.</p>
+          <div class="cidades" aria-label="Cidades">
+            <span class="pilula">📍 Vilankulos</span>
+            <span class="pilula">📍 Maputo</span>
+          </div>
         </div>
-        <div class="topo-imagem">
-          <img src="imagens/veiculos/txopela.jpg" alt="Txopela numa rua de Moçambique" width="600" height="400">
-          <div class="preco">Mota<strong>a partir de 50 MT</strong></div>
-        </div>
+        <img class="topo-emblema" src="imagens/emblema.svg" alt="" width="340" height="340">
       </div>
     </section>
-    <div class="capulana" aria-hidden="true"></div>
+    <div class="ondas" aria-hidden="true"></div>
 
-    <section class="bloco" id="veiculos">
+    <section class="bloco" id="servicos">
       <div class="contentor">
         <div class="titulo-seccao">
-          <span class="etiqueta">Veículos</span>
-          <h2>Escolhe como queres ir</h2>
-          <p>O preço aparece antes de pedires, para cada veículo. Sem surpresas no fim.</p>
+          <span class="etiqueta">Serviços</span>
+          <h2>O que já podes fazer</h2>
+          <p>Escolhes a tua cidade quando crias a conta e vês os serviços de lá. Vamos abrir os restantes um a um.</p>
         </div>
         <div class="grelha">
           <article class="cartao">
-            <img src="imagens/veiculos/mota.jpg" alt="Mota" width="600" height="400" loading="lazy">
-            <div class="corpo">
-              <h3>Mota</h3>
-              <p class="sub">Viagem mais rápida · 1 pessoa</p>
-              <p>Passa pelo trânsito e chega primeiro. Ideal para quem vai só.</p>
-            </div>
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M15 7v2M15 11v2M15 15v2"/></svg></div>
+            <h3>Eventos</h3>
+            <p>Bilhetes com QR, desconto de grupo e entrada rápida à porta.</p>
+            <span class="estado estado-ativo">Vilankulos</span>
           </article>
           <article class="cartao">
-            <img src="imagens/veiculos/txopela.jpg" alt="Txopela" width="600" height="400" loading="lazy">
-            <div class="corpo">
-              <h3>Txopela</h3>
-              <p class="sub">Viagem · até 3 pessoas</p>
-              <p>Cabe a família e as compras. Leva carga pequena.</p>
-            </div>
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"/><path d="M3 11h18v6H3z"/><path d="M5 17v2M19 17v2"/><path d="M10 3h4"/></svg></div>
+            <h3>Táxi</h3>
+            <p>Mota, txopela ou táxi. Vês o preço antes de pedir.</p>
+            <span class="estado estado-ativo">Vilankulos</span>
           </article>
           <article class="cartao">
-            <img src="imagens/veiculos/taxi.jpg" alt="Táxi" width="600" height="400" loading="lazy">
-            <div class="corpo">
-              <h3>Táxi</h3>
-              <p class="sub">Viagem mais confortável · até 4 pessoas</p>
-              <p>Fechado e com mais espaço, para viagens longas ou com malas.</p>
-            </div>
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18"/><path d="M17 21V3c-2 1-3 4-3 7h3"/></svg></div>
+            <h3>Comida</h3>
+            <p>Pede dos restaurantes da tua cidade.</p>
+            <span class="estado estado-breve">Em breve</span>
+          </article>
+          <article class="cartao">
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg></div>
+            <h3>Farmácias</h3>
+            <p>Encontra a farmácia aberta mais perto.</p>
+            <span class="estado estado-breve">Em breve</span>
+          </article>
+          <article class="cartao">
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+            <h3>Profissionais</h3>
+            <p>Canalizadores, eletricistas, explicadores e mais.</p>
+            <span class="estado estado-breve">Em breve</span>
+          </article>
+          <article class="cartao">
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.5 10h-13z"/><path d="M8 10l4-6 4 6"/></svg></div>
+            <h3>Riqueza da Nossa Terra</h3>
+            <p>Produtos alimentares moçambicanos, direto de quem produz.</p>
+            <span class="estado estado-breve">Em breve</span>
+          </article>
+          <article class="cartao">
+            <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg></div>
+            <h3>Xitique</h3>
+            <p>A poupança em grupo, organizada e sem papéis.</p>
+            <span class="estado estado-breve">Vilankulos e Maputo · em breve</span>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="bloco alternado" id="como-funciona">
+    <section class="bloco bloco-alt" id="eventos">
+      <div class="contentor destaque">
+        <div>
+          <span class="etiqueta">Eventos</span>
+          <h2>Bilhetes sem filas nem papéis perdidos</h2>
+          <ul class="lista-vantagens">
+            <li><span><strong>Compra para o grupo todo</strong>: escreves quantos bilhetes e o nome de cada pessoa.</span></li>
+            <li><span><strong>5% de desconto</strong> a partir de 5 bilhetes na mesma compra.</span></li>
+            <li><span><strong>Paga por M-Pesa ou e-Mola</strong> com a referência da compra. O bilhete aparece na app assim que o pagamento é confirmado.</span></li>
+            <li><span><strong>Um só QR para o grupo</strong>. À porta, o organizador vê os nomes e entrega-te os bilhetes. Depois disso o QR já não serve, por isso ninguém o pode usar duas vezes.</span></li>
+          </ul>
+          <div class="acoes">
+            <a class="botao botao-principal" href="app/">Ver eventos</a>
+          </div>
+        </div>
+        <div class="bilhete-exemplo" aria-hidden="true">
+          <div class="tipo">5 BILHETES · NORMAL</div>
+          <div>Noite de Marrabenta · Vilankulos</div>
+          <div class="qr-falso"><svg viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/><path fill="#fff" d="M.5 .5h2v2h-2zM4.5 .5h2v2h-2zM.5 4.5h2v2h-2z"/><path fill="currentColor" d="M1 1h1v1H1zM5 1h1v1H5zM1 5h1v1H1z"/></svg></div>
+          <ol class="nomes">
+            <li>Ana</li><li>Bento</li><li>Célia</li><li>Dércio</li><li>Elsa</li>
+          </ol>
+          <div class="poupanca">Desconto de grupo: −5%</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco" id="como-funciona">
       <div class="contentor">
         <div class="titulo-seccao">
           <span class="etiqueta">Como funciona</span>
-          <h2>Três passos até à porta</h2>
+          <h2>Começa em menos de um minuto</h2>
         </div>
         <ol class="passos">
-          <li>
-            <h3>Diz para onde vais</h3>
-            <p>Escreve o destino ou fala para o microfone. Também podes marcar o ponto no mapa.</p>
-          </li>
-          <li>
-            <h3>Escolhe e vê o preço</h3>
-            <p>Mota, txopela ou táxi, cada um com o seu preço. Escolhe como vais pagar.</p>
-          </li>
-          <li>
-            <h3>Acompanha a viagem</h3>
-            <p>Vês o motorista a chegar no mapa. No fim, avalia a viagem.</p>
-          </li>
+          <li class="cartao"><h3>Cria a conta</h3><p>Com o teu email e uma senha. Não precisas de instalar nada: a app abre no browser do telemóvel.</p></li>
+          <li class="cartao"><h3>Escolhe a cidade</h3><p>Vilankulos ou Maputo. Podes mudar quando quiseres.</p></li>
+          <li class="cartao"><h3>Usa o serviço</h3><p>Compra o bilhete, pede o táxi e acompanha tudo no separador Eu.</p></li>
         </ol>
       </div>
     </section>
 
-    <section class="bloco" id="onde">
-      <div class="contentor duas-colunas">
-        <div>
-          <div class="titulo-seccao">
-            <span class="etiqueta">Onde estamos</span>
-            <h2>Na província de Inhambane</h2>
-          </div>
-          <ul class="lista-pilulas">
-            <li>Inhambane</li>
-            <li>Maxixe</li>
-            <li>Vilankulos</li>
-          </ul>
+    <section class="bloco bloco-alt" id="partilhar">
+      <div class="contentor partilhar">
+        <div class="qr-site">
+          <img src="qr.svg" alt="Código QR com o endereço da All with us" width="188" height="188">
         </div>
         <div>
-          <div class="titulo-seccao">
-            <span class="etiqueta">Pagamento</span>
-            <h2>Paga como preferires</h2>
+          <span class="etiqueta">Partilhar</span>
+          <h2>Manda a All with us a quem precisa</h2>
+          <p>Aponta a câmara do telemóvel ao código ou partilha o endereço:</p>
+          <p><span class="endereco" id="endereco">__ENDERECO_SITE__</span></p>
+          <div class="acoes">
+            <a class="botao botao-principal" id="whatsapp" href="https://wa.me/?text=All%20with%20us%20%E2%80%94%20eventos%2C%20t%C3%A1xi%20e%20servi%C3%A7os%20em%20Vilankulos%20e%20Maputo%3A%20__ENDERECO_SITE__" target="_blank" rel="noopener">Partilhar no WhatsApp</a>
+            <button class="botao botao-secundario" id="copiar" type="button">Copiar endereço</button>
+            <a class="botao botao-secundario" href="qr.html">QR para imprimir</a>
           </div>
-          <ul class="lista-pilulas">
-            <li>Dinheiro</li>
-            <li>M-Pesa</li>
-            <li>e-Mola</li>
-          </ul>
         </div>
       </div>
     </section>
 
-    <section class="bloco motoristas" id="motoristas">
-      <div class="contentor">
+    <section class="bloco" id="perguntas">
+      <div class="contentor perguntas">
         <div class="titulo-seccao">
-          <span class="etiqueta">Motoristas</span>
-          <h2>Ganha com o teu veículo</h2>
-          <p>Mototaxistas, txopelistas e taxistas: regista-te na ROTA e recebe pedidos de passageiros perto de ti.</p>
+          <span class="etiqueta">Perguntas</span>
+          <h2>Perguntas frequentes</h2>
         </div>
-        <div class="requisitos">
-          <div>
-            <h3>Para todos</h3>
-            <ul>
-              <li>Nome e email</li>
-              <li>Uma fotografia tua</li>
-              <li>Cor e matrícula do veículo</li>
-              <li>Fotografias do veículo de frente e de trás, com a matrícula</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Txopela e táxi</h3>
-            <ul>
-              <li>Carta de condução</li>
-              <li>No táxi, também a marca e o modelo</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Depois de enviares</h3>
-            <ul>
-              <li>A equipa da ROTA revê os teus dados</li>
-              <li>Recebes a resposta na app</li>
-              <li>Aprovado, começas a trabalhar</li>
-            </ul>
-          </div>
-        </div>
-        <a class="botao botao-principal" href="app/">Registar como motorista</a>
+        <details>
+          <summary>Preciso de instalar alguma coisa?</summary>
+          <p>Não. A All with us abre no browser do telemóvel ou do computador. A app para Android vem a seguir.</p>
+        </details>
+        <details>
+          <summary>Como pago os bilhetes?</summary>
+          <p>Por M-Pesa ou e-Mola, para o número que a app te mostra, com a referência da compra (por exemplo EV-7K4Q2). Depois carregas em "Já paguei" e o bilhete aparece assim que o pagamento é confirmado.</p>
+        </details>
+        <details>
+          <summary>E se alguém do grupo não puder ir?</summary>
+          <p>À porta, o organizador entrega os bilhetes do grupo todo à pessoa que mostrar o QR. Combina com o grupo quem leva o telemóvel.</p>
+        </details>
+        <details>
+          <summary>Sou organizador de eventos. Como vendo aqui?</summary>
+          <p>Escreve-nos para <a href="mailto:__CONTACTO__">__CONTACTO__</a>. Criamos o evento por ti, vendemos os bilhetes e mostramos-te as vendas e o que tens a receber.</p>
+        </details>
       </div>
     </section>
 
-    <section class="bloco descarregar" id="descarregar">
+    <section class="chamada">
       <div class="contentor">
-        <div class="titulo-seccao">
-          <span class="etiqueta">Usa no telemóvel</span>
-          <h2>Funciona no browser e no Android</h2>
-          <p>Abre a ROTA aqui no site, sem instalar nada, ou instala a app para Android.</p>
-        </div>
+        <h2>Tudo num só lugar</h2>
+        <p>Vilankulos e Maputo, com mais cidades a caminho.</p>
         <div class="acoes">
-          <a class="botao botao-principal" href="app/">Abrir a ROTA no browser</a>
+          <a class="botao botao-principal" href="app/">Abrir a app</a>
         </div>
-        <p class="nota">A app para Android chega em breve à Play Store.</p>
       </div>
     </section>
   </main>
 
   <footer class="rodape">
     <div class="contentor">
-      <span>© <span id="ano">2026</span> ROTA · Inhambane, Moçambique</span>
+      <span>© 2026 All with us · Vilankulos, Moçambique</span>
       <nav aria-label="Rodapé">
-        <a href="app/">Pedir viagem</a>
+        <a href="app/">Abrir a app</a>
+        <a href="qr.html">QR do site</a>
         <a href="privacidade.html">Privacidade</a>
+        <a href="mailto:__CONTACTO__">Contacto</a>
       </nav>
-      <p class="creditos">
-        Fotografias (recortadas e reduzidas), licença
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt" rel="license">CC BY-SA 4.0</a>:
-        mota por SEDJRO SETONDJI (<a href="https://commons.wikimedia.org/wiki/File:Honda_CG125.jpg">original</a>),
-        txopela por Edward Middleton (<a href="https://commons.wikimedia.org/wiki/File:Mozambique_155.jpg">original</a>),
-        táxi por LuvsMG481 (<a href="https://commons.wikimedia.org/wiki/File:Swan_Taxis_Toyota_Corolla_Ascent_Sport_Hybrid.jpg">original</a>).
-      </p>
     </div>
   </footer>
-  <script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
+
+  <script>
+    (function () {
+      var botao = document.getElementById('copiar');
+      var endereco = document.getElementById('endereco').textContent.trim();
+      botao.addEventListener('click', function () {
+        var feito = function () {
+          botao.textContent = 'Endereço copiado';
+          setTimeout(function () { botao.textContent = 'Copiar endereço'; }, 2500);
+        };
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(endereco).then(feito, function () { window.prompt('Copia o endereço:', endereco); });
+        } else {
+          window.prompt('Copia o endereço:', endereco);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

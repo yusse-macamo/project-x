@@ -7,11 +7,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:project_x/funcionalidades/autenticacao/apresentacao/controladores/controlador_autenticacao.dart';
 import 'package:project_x/funcionalidades/autenticacao/dominio/utilizador.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/controladores/controlador_corrida.dart';
-import 'package:project_x/funcionalidades/inicio/apresentacao/widgets/aba_perfil.dart';
+import 'package:project_x/funcionalidades/inicio/apresentacao/controladores/controlador_inicio.dart';
 import 'package:project_x/funcionalidades/inicio/apresentacao/widgets/folha_pedido_viagem.dart';
 import 'package:project_x/funcionalidades/localizacao/apresentacao/controladores/controlador_mapa.dart';
 import 'package:project_x/funcionalidades/localizacao/apresentacao/controladores/controlador_pesquisa_destino.dart';
 import 'package:project_x/funcionalidades/localizacao/dominio/coordenada.dart';
+import 'package:project_x/funcionalidades/localizacao/dominio/estado_permissao_localizacao.dart';
 import 'package:project_x/funcionalidades/localizacao/dominio/local.dart';
 import 'package:project_x/funcionalidades/paragens/apresentacao/controladores/controlador_paragens.dart';
 import 'package:project_x/funcionalidades/paragens/dominio/paragem.dart';
@@ -38,7 +39,6 @@ class _EcraMapaInicioState extends ConsumerState<EcraMapaInicio> {
   );
 
   final MapController _controladorMapa = MapController();
-  final GlobalKey<ScaffoldState> _chaveScaffold = GlobalKey<ScaffoldState>();
   final TextEditingController _campoDestino = TextEditingController();
   final FocusNode _focoDestino = FocusNode();
 
@@ -49,7 +49,8 @@ class _EcraMapaInicioState extends ConsumerState<EcraMapaInicio> {
     WidgetsBinding.instance.addPostFrameCallback((Duration _) {
       final EstadoMapa estado = ref.read(controladorMapaProvider);
       if (estado.posicaoAtual == null && !estado.aCarregar) {
-        ref.read(controladorMapaProvider.notifier).actualizarPosicao();
+        // Sem localização, o mapa fica centrado em Vilankulos.
+        ref.read(controladorMapaProvider.notifier).pedirPermissao();
       }
       ref.read(controladorParagensProvider.notifier).carregar();
     });
@@ -154,16 +155,23 @@ class _EcraMapaInicioState extends ConsumerState<EcraMapaInicio> {
   }
 
   Future<void> _recentrar() async {
-    await ref.read(controladorMapaProvider.notifier).actualizarPosicao();
+    final ControladorMapa controlador = ref.read(
+      controladorMapaProvider.notifier,
+    );
+    if (ref.read(controladorMapaProvider).permissao ==
+        EstadoPermissaoLocalizacao.concedida) {
+      await controlador.actualizarPosicao();
+    } else {
+      await controlador.pedirPermissao();
+    }
     final Coordenada? posicao = ref.read(controladorMapaProvider).posicaoAtual;
     if (posicao != null) {
       _controladorMapa.move(paraLatLng(posicao), _zoomInicial);
     }
   }
 
-  void _abrirDoMenu(String rota) {
-    _chaveScaffold.currentState?.closeDrawer();
-    context.push(rota);
+  void _voltarAosServicos() {
+    ref.read(controladorInicioProvider.notifier).fecharServico();
   }
 
   void _enquadrarRota(Coordenada origem, Coordenada destino) {
@@ -222,20 +230,20 @@ class _EcraMapaInicioState extends ConsumerState<EcraMapaInicio> {
         : paragens.marcoMaisProximo(posicao);
 
     return PopScope(
-      canPop: destino == null && !emProcura,
+      canPop: false,
       onPopInvokedWithResult: (bool saiu, Object? _) {
         if (saiu || aPedir) {
           return;
         }
         if (emProcura) {
           _sairDaProcura();
-        } else {
+        } else if (destino != null) {
           ref.read(controladorMapaProvider.notifier).limparDestino();
+        } else {
+          _voltarAosServicos();
         }
       },
       child: Scaffold(
-        key: _chaveScaffold,
-        drawer: _MenuLateral(utilizador: utilizador, aoAbrir: _abrirDoMenu),
         body: Stack(
           fit: StackFit.expand,
           children: <Widget>[
@@ -289,10 +297,9 @@ class _EcraMapaInicioState extends ConsumerState<EcraMapaInicio> {
                   child: Row(
                     children: <Widget>[
                       BotaoRedondo(
-                        icone: Icons.menu,
-                        dica: 'Abrir menu',
-                        aoTocar: () =>
-                            _chaveScaffold.currentState?.openDrawer(),
+                        icone: Icons.arrow_back_rounded,
+                        dica: 'Voltar aos serviços',
+                        aoTocar: aPedir ? () {} : _voltarAosServicos,
                       ),
                       const SizedBox(width: 12),
                       Flexible(
@@ -427,89 +434,6 @@ class _AvisoErro extends StatelessWidget {
           ),
           TextButton(onPressed: aoRepetir, child: const Text('Repetir')),
         ],
-      ),
-    );
-  }
-}
-
-class _MenuLateral extends ConsumerWidget {
-  const _MenuLateral({required this.utilizador, required this.aoAbrir});
-
-  final Utilizador? utilizador;
-  final ValueChanged<String> aoAbrir;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final TextTheme textos = Theme.of(context).textTheme;
-    final ColorScheme cores = Theme.of(context).colorScheme;
-    final Utilizador? atual = utilizador;
-
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const LogoRota(),
-                  const SizedBox(height: 16),
-                  Text(
-                    atual?.nome ?? 'Sem nome',
-                    style: textos.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Perfil'),
-              onTap: () => aoAbrir(Rotas.perfilPassageiro),
-            ),
-            ListTile(
-              leading: const Icon(Icons.route_outlined),
-              title: const Text('As tuas viagens'),
-              onTap: () => aoAbrir(Rotas.viagens),
-            ),
-            ListTile(
-              leading: const Icon(Icons.bookmark_border),
-              title: const Text('Paragens'),
-              onTap: () => aoAbrir(Rotas.paragens),
-            ),
-            ListTile(
-              leading: const Icon(Icons.two_wheeler_outlined),
-              title: const Text('Trabalhar como motorista'),
-              subtitle: const Text('Mototaxista, txopelista ou taxista'),
-              onTap: () {
-                Scaffold.of(context).closeDrawer();
-                ref
-                    .read(controladorAutenticacaoProvider.notifier)
-                    .voltarAEscolherTipo();
-              },
-            ),
-            const Spacer(),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Créditos das imagens'),
-              onTap: () => aoAbrir(Rotas.creditosImagens),
-            ),
-            const Divider(),
-            ListTile(
-              leading: Icon(Icons.logout, color: cores.error),
-              title: Text(
-                'Terminar sessão',
-                style: TextStyle(color: cores.error),
-              ),
-              onTap: () => terminarSessaoComConfirmacao(context, ref),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
       ),
     );
   }

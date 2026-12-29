@@ -33,25 +33,32 @@ class ExcecaoCorrida implements Exception {
 class MotoqueiroAtribuido {
   const MotoqueiroAtribuido({
     required this.nome,
-    required this.avaliacao,
     required this.viagens,
-    required this.numeroColete,
     required this.matricula,
     required this.descricaoVeiculo,
-    required this.telefone,
-    required this.praca,
+    this.avaliacao,
+    this.numeroColete,
+    this.telefone,
+    this.praca,
     this.registadoNaAssociacao = false,
     this.temCapaceteExtra = false,
   });
 
   final String nome;
-  final double avaliacao;
+
+  /// `null` enquanto ninguém o avaliou.
+  final double? avaliacao;
   final int viagens;
-  final String numeroColete;
+
+  /// Colete e praça só existem para mototaxistas de associações; o
+  /// cadastro ainda não os pede.
+  final String? numeroColete;
   final String matricula;
   final String descricaoVeiculo;
-  final String telefone;
-  final String praca;
+
+  /// Só durante a viagem: o servidor deixa de o dar quando termina.
+  final String? telefone;
+  final String? praca;
   final bool registadoNaAssociacao;
   final bool temCapaceteExtra;
 
@@ -115,7 +122,7 @@ class Corrida {
     required this.preco,
     required this.distanciaKm,
     required this.minutosViagem,
-    required this.codigoSubida,
+    this.codigoSubida,
     this.paragens = const <ParagemPercurso>[],
     this.iniciadaEm,
     this.concluidaEm,
@@ -129,7 +136,9 @@ class Corrida {
   final double preco;
   final double distanciaKm;
   final int minutosViagem;
-  final String codigoSubida;
+
+  /// `null` se não foi possível obtê-lo do servidor.
+  final String? codigoSubida;
   final List<ParagemPercurso> paragens;
   final DateTime? iniciadaEm;
   final DateTime? concluidaEm;
@@ -151,6 +160,7 @@ class Corrida {
       iniciadaEm?.add(Duration(minutes: minutosViagem + minutosParados));
 
   Corrida copiarCom({
+    double? preco,
     List<ParagemPercurso>? paragens,
     DateTime? iniciadaEm,
     DateTime? concluidaEm,
@@ -159,7 +169,7 @@ class Corrida {
       id: id,
       pedido: pedido,
       motoqueiro: motoqueiro,
-      preco: preco,
+      preco: preco ?? this.preco,
       distanciaKm: distanciaKm,
       minutosViagem: minutosViagem,
       codigoSubida: codigoSubida,
@@ -168,6 +178,66 @@ class Corrida {
       concluidaEm: concluidaEm ?? this.concluidaEm,
     );
   }
+}
+
+/// Estados de `public.corridas.estado` no servidor.
+enum EstadoServidorCorrida { pedida, aceite, emCurso, terminada, cancelada }
+
+/// O que o servidor diz da corrida numa consulta: estado e, com motorista
+/// atribuído, onde está.
+class SituacaoCorrida {
+  const SituacaoCorrida({
+    required this.estado,
+    this.posicaoMotoqueiro,
+    this.iniciadaEm,
+    this.preco,
+    this.canceladaPorMim = false,
+    this.semMotorista = false,
+  });
+
+  final EstadoServidorCorrida estado;
+  final Coordenada? posicaoMotoqueiro;
+  final DateTime? iniciadaEm;
+  final double? preco;
+  final bool canceladaPorMim;
+
+  /// Cancelada pelo servidor porque ninguém aceitou a tempo.
+  final bool semMotorista;
+}
+
+/// O que o servidor devolve logo ao pedir: ainda sem motorista.
+class PedidoEnviado {
+  const PedidoEnviado({
+    required this.id,
+    required this.preco,
+    required this.distanciaKm,
+  });
+
+  final String id;
+  final double preco;
+  final double distanciaKm;
+}
+
+class ViagemPassada {
+  const ViagemPassada({
+    required this.id,
+    required this.tipoVeiculo,
+    required this.destinoNome,
+    required this.distanciaKm,
+    required this.preco,
+    required this.data,
+    this.origemNome,
+    this.motoqueiroNome,
+  });
+
+  final String id;
+  final TipoVeiculo tipoVeiculo;
+  final String destinoNome;
+  final String? origemNome;
+  final double distanciaKm;
+  final double preco;
+  final DateTime data;
+  final String? motoqueiroNome;
 }
 
 class AproximacaoMotoqueiro {
@@ -220,11 +290,16 @@ class PedidoParaMotoqueiro {
     required this.formaPagamento,
     this.notaPagamento,
     this.notaVoz,
+    this.origem,
+    this.destino,
+    this.passageiroTelefone,
   });
 
   final String id;
   final String passageiroNome;
-  final double passageiroAvaliacao;
+
+  /// `null` enquanto ninguém o avaliou.
+  final double? passageiroAvaliacao;
   final PadraoCapulana capulanaPassageiro;
   final String origemNome;
   final String destinoNome;
@@ -235,6 +310,30 @@ class PedidoParaMotoqueiro {
   final FormaPagamento formaPagamento;
   final int? notaPagamento;
   final NotaVoz? notaVoz;
+  final Coordenada? origem;
+  final Coordenada? destino;
+
+  /// Só depois de aceitar.
+  final String? passageiroTelefone;
+
+  PedidoParaMotoqueiro comTelefone(String? telefone) => PedidoParaMotoqueiro(
+    id: id,
+    passageiroNome: passageiroNome,
+    passageiroAvaliacao: passageiroAvaliacao,
+    capulanaPassageiro: capulanaPassageiro,
+    origemNome: origemNome,
+    destinoNome: destinoNome,
+    distanciaKm: distanciaKm,
+    preco: preco,
+    metrosAteRecolha: metrosAteRecolha,
+    minutosAteRecolha: minutosAteRecolha,
+    formaPagamento: formaPagamento,
+    notaPagamento: notaPagamento,
+    notaVoz: notaVoz,
+    origem: origem,
+    destino: destino,
+    passageiroTelefone: telefone,
+  );
 
   double? get trocoALevar {
     final int? nota = notaPagamento;

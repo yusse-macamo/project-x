@@ -139,7 +139,9 @@ class _EcraSinalState extends ConsumerState<EcraSinal> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'COLETE ${motoqueiro.numeroColete}',
+                          motoqueiro.numeroColete == null
+                              ? motoqueiro.matricula
+                              : 'COLETE ${motoqueiro.numeroColete}',
                           style: const TextStyle(
                             color: CoresApp.marinho,
                             fontSize: 60,

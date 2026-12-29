@@ -6,6 +6,7 @@ import 'package:project_x/funcionalidades/autenticacao/apresentacao/controladore
 import 'package:project_x/funcionalidades/autenticacao/dominio/utilizador.dart';
 import 'package:project_x/funcionalidades/corrida/apresentacao/controladores/controlador_pedidos_motoqueiro.dart';
 import 'package:project_x/nucleo/tema/cores_app.dart';
+import 'package:project_x/nucleo/utilitarios/formatadores.dart';
 import 'package:project_x/nucleo/utilitarios/validadores.dart';
 import 'package:project_x/partilhado/widgets/botao_principal.dart';
 import 'package:project_x/partilhado/widgets/dialogo_confirmacao.dart';
@@ -62,6 +63,19 @@ class _EcraPainelMotoqueiroState extends ConsumerState<EcraPainelMotoqueiro> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(
+      controladorPedidosMotoqueiroProvider.select(
+        (EstadoPedidosMotoqueiro e) => e.erro,
+      ),
+      (String? anterior, String? erro) {
+        if (erro != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(erro)));
+          ref.read(controladorPedidosMotoqueiroProvider.notifier).limparErro();
+        }
+      },
+    );
     final Widget corpo = switch (_abaAtual) {
       1 => const EstadoVazio(
         icone: Icons.route_outlined,
@@ -106,6 +120,15 @@ class _EcraPainelMotoqueiroState extends ConsumerState<EcraPainelMotoqueiro> {
         (EstadoPedidosMotoqueiro e) => e.disponivel,
       ),
     );
+    final bool semLigacao = ref.watch(
+      controladorPedidosMotoqueiroProvider.select(
+        (EstadoPedidosMotoqueiro e) => e.semLigacao,
+      ),
+    );
+    final AsyncValue<({int corridas, double ganhos})> resumo = ref.watch(
+      resumoHojeMotoqueiroProvider,
+    );
+    final ({int corridas, double ganhos})? hoje = resumo.valueOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,11 +147,29 @@ class _EcraPainelMotoqueiroState extends ConsumerState<EcraPainelMotoqueiro> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                online ? 'Estás online' : 'Estás offline',
-                style: textos.titleMedium,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      online ? 'Estás online' : 'Estás offline',
+                      style: textos.titleMedium,
+                    ),
+                    Text(
+                      !online
+                          ? 'Liga para receber pedidos perto de ti.'
+                          : semLigacao
+                          ? 'Sem internet. A tentar de novo…'
+                          : 'À espera de pedidos perto de ti.',
+                      style: textos.bodySmall?.copyWith(
+                        color: semLigacao
+                            ? CoresApp.aviso
+                            : cores.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
               Switch(
                 value: online,
                 onChanged: ref
@@ -150,7 +191,9 @@ class _EcraPainelMotoqueiroState extends ConsumerState<EcraPainelMotoqueiro> {
                       child: _CartaoMetrica(
                         icone: Icons.payments_outlined,
                         rotulo: 'Ganhos de hoje',
-                        valor: '1 250,00 MT',
+                        valor: hoje == null
+                            ? (resumo.hasError ? '—' : '…')
+                            : formatarMt(hoje.ganhos),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -158,44 +201,22 @@ class _EcraPainelMotoqueiroState extends ConsumerState<EcraPainelMotoqueiro> {
                       child: _CartaoMetrica(
                         icone: Icons.route_outlined,
                         rotulo: 'Corridas de hoje',
-                        valor: '6',
+                        valor: hoje == null
+                            ? (resumo.hasError ? '—' : '…')
+                            : '${hoje.corridas}',
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: <Widget>[
-                        Icon(
-                          Icons.calendar_today_outlined,
-                          color: cores.primary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                'Subscrição semanal',
-                                style: textos.titleSmall,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ativa até sexta-feira.',
-                                style: textos.bodySmall?.copyWith(
-                                  color: cores.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                if (resumo.hasError) ...<Widget>[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () =>
+                        ref.invalidate(resumoHojeMotoqueiroProvider),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Sem ligação. Tentar de novo'),
                   ),
-                ),
+                ],
               ],
             ),
           ),

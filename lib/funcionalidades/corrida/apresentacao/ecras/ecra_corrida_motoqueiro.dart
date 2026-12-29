@@ -6,6 +6,7 @@ import 'package:project_x/funcionalidades/corrida/apresentacao/controladores/con
 import 'package:project_x/funcionalidades/corrida/dominio/corrida.dart';
 import 'package:project_x/nucleo/utilitarios/formatadores.dart';
 import 'package:project_x/partilhado/widgets/botao_principal.dart';
+import 'package:project_x/partilhado/widgets/dialogo_confirmacao.dart';
 import 'package:project_x/partilhado/widgets/elementos_rota.dart';
 import 'package:project_x/partilhado/widgets/fundo_capulana.dart';
 
@@ -26,6 +27,21 @@ class _EcraCorridaMotoqueiroState extends ConsumerState<EcraCorridaMotoqueiro> {
     super.dispose();
   }
 
+  Future<void> _cancelar() async {
+    final bool confirmado = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Cancelar a corrida?',
+      mensagem:
+          'O passageiro fica sem motorista e tem de pedir outra vez. '
+          'Cancela só se não conseguires mesmo ir.',
+      rotuloConfirmar: 'Cancelar corrida',
+      rotuloCancelar: 'Continuar',
+    );
+    if (confirmado) {
+      await ref.read(controladorPedidosMotoqueiroProvider.notifier).cancelar();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<String?>(
@@ -35,6 +51,7 @@ class _EcraCorridaMotoqueiroState extends ConsumerState<EcraCorridaMotoqueiro> {
       (String? anterior, String? erro) {
         if (erro != null) {
           mostrarAviso(context, erro);
+          ref.read(controladorPedidosMotoqueiroProvider.notifier).limparErro();
         }
       },
     );
@@ -52,6 +69,8 @@ class _EcraCorridaMotoqueiroState extends ConsumerState<EcraCorridaMotoqueiro> {
     final bool emViagem = estado.fase == FaseMotoqueiro.emViagem;
     final TextTheme textos = Theme.of(context).textTheme;
     final String? codigoDeTeste = controlador.codigoDeTeste;
+    final String? telefone = pedido.passageiroTelefone;
+    final double? troco = pedido.trocoALevar;
 
     return Scaffold(
       body: SafeArea(
@@ -81,6 +100,22 @@ class _EcraCorridaMotoqueiroState extends ConsumerState<EcraCorridaMotoqueiro> {
                 '${pedido.passageiroNome} · ${formatarMt(pedido.preco)} · '
                 '${formatarKm(pedido.distanciaKm)}',
               ),
+              const SizedBox(height: 8),
+              Text(
+                troco != null && troco > 0
+                    ? 'Recebes em dinheiro (nota de ${pedido.notaPagamento} MT). '
+                          'Leva ${formatarMt(troco)} de troco.'
+                    : 'Recebes por ${pedido.formaPagamento.nome}.',
+                style: textos.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (telefone != null) ...<Widget>[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => ligarOuCopiar(context, telefone),
+                  icon: const Icon(Icons.call_outlined),
+                  label: Text('Ligar a ${pedido.passageiroNome}'),
+                ),
+              ],
               const SizedBox(height: 32),
               if (emViagem)
                 BotaoPrincipal(
@@ -113,6 +148,11 @@ class _EcraCorridaMotoqueiroState extends ConsumerState<EcraCorridaMotoqueiro> {
                   texto: 'Iniciar corrida',
                   aCarregar: estado.aProcessar,
                   aoPremir: () => controlador.iniciar(_codigo.text),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: estado.aProcessar ? null : _cancelar,
+                  child: const Text('Cancelar corrida'),
                 ),
               ],
             ],

@@ -34,7 +34,7 @@ android {
         versionName = flutter.versionName
     }
 
-    // Uma só app: passageiro e motorista escolhem-se dentro dela.
+    // Uma só app publicada: passageiro e motorista escolhem-se dentro dela.
     //   flutter run --flavor passageiro --dart-define-from-file=env/dev.json
     // O flavor mantém o id já instalado (mz.rota.passageiro).
     flavorDimensions += "app"
@@ -42,7 +42,15 @@ android {
         create("passageiro") {
             dimension = "app"
             applicationId = "mz.rota.passageiro"
-            manifestPlaceholders["nomeApp"] = "ROTA"
+            manifestPlaceholders["nomeApp"] = "All with us"
+        }
+        // Só para o telemóvel que envia as SMS do login pelo SIM da Vila Rota.
+        // Nunca vai para a loja: é o único flavor com SEND_SMS.
+        //   flutter run --flavor gateway -t lib/main_gateway.dart --dart-define-from-file=env/dev.json
+        create("gateway") {
+            dimension = "app"
+            applicationId = "mz.rota.gateway"
+            manifestPlaceholders["nomeApp"] = "Vila Rota Gateway"
         }
     }
 
