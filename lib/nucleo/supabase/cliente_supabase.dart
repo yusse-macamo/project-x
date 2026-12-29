@@ -137,8 +137,10 @@ String? _traduzirAuth(AuthException erro) {
     case 'otp_expired':
       return 'O link expirou. Pede um novo.';
     case 'over_sms_send_rate_limit':
-    case 'over_request_rate_limit':
       return 'Pediste demasiados códigos. Aguarda um minuto e tenta de novo.';
+    case 'over_request_rate_limit':
+      return 'Fizeste demasiados pedidos seguidos. Aguarda um minuto e tenta '
+          'de novo.';
     case 'sms_send_failed':
       return 'Não foi possível enviar o SMS. Confirma o número e tenta de novo.';
     case 'phone_provider_disabled':

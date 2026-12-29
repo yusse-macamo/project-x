@@ -206,8 +206,9 @@ class _EcraCriarContaState extends ConsumerState<EcraCriarConta> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text('Já tens conta?', style: textos.bodyMedium),
                       TextButton(

@@ -74,3 +74,9 @@ class ExcecaoAutenticacao implements Exception {
   @override
   String toString() => mensagem;
 }
+
+/// A conta existe mas o email ainda não foi confirmado: a app oferece
+/// reenviar o email de confirmação.
+class ExcecaoEmailPorConfirmar extends ExcecaoAutenticacao {
+  const ExcecaoEmailPorConfirmar(super.mensagem);
+}

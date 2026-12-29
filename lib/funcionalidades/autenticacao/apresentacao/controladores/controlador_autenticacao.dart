@@ -195,6 +195,9 @@ class ControladorAutenticacao extends Notifier<EstadoAutenticacao> {
   }
 
   Future<void> entrar({required String email, required String senha}) async {
+    if (state.aProcessar) {
+      return;
+    }
     state = state.copiarCom(aProcessar: true, limparErro: true);
     try {
       final Utilizador utilizador = await _repositorio.entrar(
@@ -208,8 +211,31 @@ class ControladorAutenticacao extends Notifier<EstadoAutenticacao> {
         aProcessar: false,
         limparEmailPorConfirmar: true,
       );
+    } on ExcecaoEmailPorConfirmar catch (e) {
+      state = state.copiarCom(
+        aProcessar: false,
+        erro: e.mensagem,
+        emailPorConfirmar: email.trim().toLowerCase(),
+      );
     } on ExcecaoAutenticacao catch (e) {
       state = state.copiarCom(aProcessar: false, erro: e.mensagem);
+    }
+  }
+
+  /// Devolve `true` se o email de confirmação voltou a sair. Em caso de
+  /// falha, a mensagem fica em [EstadoAutenticacao.erro].
+  Future<bool> reenviarConfirmacao() async {
+    final String? email = state.emailPorConfirmar;
+    if (email == null) {
+      return false;
+    }
+    state = state.copiarCom(limparErro: true);
+    try {
+      await _repositorio.reenviarConfirmacao(email);
+      return true;
+    } on ExcecaoAutenticacao catch (e) {
+      state = state.copiarCom(erro: e.mensagem);
+      return false;
     }
   }
 
@@ -272,10 +298,13 @@ class ControladorAutenticacao extends Notifier<EstadoAutenticacao> {
     required String senha,
     required Cidade cidade,
   }) async {
+    if (state.aProcessar) {
+      return;
+    }
     state = state.copiarCom(aProcessar: true, limparErro: true);
     try {
       final Utilizador? utilizador = await _repositorio.criarConta(
-        nome: nome.trim(),
+        nome: nome.trim().replaceAll(RegExp(r'\s+'), ' '),
         email: email.trim(),
         senha: senha,
         cidade: cidade,

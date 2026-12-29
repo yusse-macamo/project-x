@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -182,8 +184,9 @@ class _EcraEntrarState extends ConsumerState<EcraEntrar> {
                     aCarregar: aProcessar,
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text('Ainda não tens conta?', style: textos.bodyMedium),
                       TextButton(
@@ -222,32 +225,109 @@ class _CabecalhoMarca extends StatelessWidget {
   }
 }
 
-class _AvisoConfirmarEmail extends StatelessWidget {
+/// A conta foi criada mas falta confirmar o email: explica o que fazer e
+/// deixa reenviar o email, no máximo uma vez por minuto (o Supabase recusa
+/// pedidos mais seguidos).
+class _AvisoConfirmarEmail extends ConsumerStatefulWidget {
   const _AvisoConfirmarEmail({required this.email});
 
   final String email;
 
   @override
+  ConsumerState<_AvisoConfirmarEmail> createState() =>
+      _AvisoConfirmarEmailState();
+}
+
+class _AvisoConfirmarEmailState extends ConsumerState<_AvisoConfirmarEmail> {
+  static const int _esperaSegundos = 60;
+
+  Timer? _relogio;
+  int _faltam = 0;
+  bool _aEnviar = false;
+
+  @override
+  void dispose() {
+    _relogio?.cancel();
+    super.dispose();
+  }
+
+  void _comecarEspera() {
+    _relogio?.cancel();
+    setState(() => _faltam = _esperaSegundos);
+    _relogio = Timer.periodic(const Duration(seconds: 1), (Timer t) {
+      if (!mounted || _faltam <= 1) {
+        t.cancel();
+        if (mounted) {
+          setState(() => _faltam = 0);
+        }
+        return;
+      }
+      setState(() => _faltam--);
+    });
+  }
+
+  Future<void> _reenviar() async {
+    setState(() => _aEnviar = true);
+    final bool enviado = await ref
+        .read(controladorAutenticacaoProvider.notifier)
+        .reenviarConfirmacao();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _aEnviar = false);
+    if (enviado) {
+      _comecarEspera();
+      mostrarAviso(context, 'Email reenviado para ${widget.email}.');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ColorScheme cores = Theme.of(context).colorScheme;
     final TextTheme textos = Theme.of(context).textTheme;
+    final TextStyle? estilo = textos.bodyMedium?.copyWith(
+      color: cores.onPrimaryContainer,
+    );
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       decoration: BoxDecoration(
         color: cores.primaryContainer,
         borderRadius: BorderRadius.circular(TemaApp.raioPequeno),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(Icons.mark_email_read_rounded, color: cores.onPrimaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Conta criada. Enviámos um email para $email: abre-o para '
-              'confirmar a conta e depois entra aqui.',
-              style: textos.bodyMedium?.copyWith(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                Icons.mark_email_read_rounded,
                 color: cores.onPrimaryContainer,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Falta confirmar a conta. Enviámos um email para '
+                  '${widget.email}: abre o link e depois entra aqui. Se não '
+                  'o vires, procura também em Spam ou Promoções.',
+                  style: estilo,
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: cores.onPrimaryContainer,
+              ),
+              onPressed: _aEnviar || _faltam > 0 ? null : _reenviar,
+              child: Text(
+                _aEnviar
+                    ? 'A enviar…'
+                    : _faltam > 0
+                    ? 'Reenviar email (${_faltam}s)'
+                    : 'Reenviar email',
               ),
             ),
           ),

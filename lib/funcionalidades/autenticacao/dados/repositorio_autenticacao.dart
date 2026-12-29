@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -28,6 +30,10 @@ abstract interface class RepositorioAutenticacao {
 
   /// Envia um email com o link para criar uma senha nova.
   Future<void> pedirNovaSenha(String email);
+
+  /// Volta a enviar o email de confirmação de uma conta criada que ainda
+  /// não foi confirmada.
+  Future<void> reenviarConfirmacao(String email);
 
   /// Avisa quando a pessoa entrou pelo link de "senha nova": a app tem de
   /// lhe pedir a senha nova antes de a deixar continuar.
@@ -149,6 +155,11 @@ class RepositorioAutenticacaoSimulado implements RepositorioAutenticacao {
   }
 
   @override
+  Future<void> reenviarConfirmacao(String email) async {
+    await Future<void>.delayed(_atraso);
+  }
+
+  @override
   Stream<void> get pedidosNovaSenha => const Stream<void>.empty();
 
   @override
@@ -202,6 +213,8 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
 
   final SupabaseClient _cliente;
 
+  static const Duration _limiteEspera = Duration(seconds: 30);
+
   @override
   List<ContaDeTeste> get contasDeTeste => const <ContaDeTeste>[];
 
@@ -227,10 +240,23 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
       final AuthResponse resposta = await _cliente.auth.signUp(
         email: email.trim().toLowerCase(),
         password: senha,
+        // O servidor copia o nome e a cidade para o perfil ao criar a conta
+        // (migração 000013), mesmo que a pessoa só entre dias depois.
         data: <String, Object?>{'nome': nome, 'cidade': cidade.codigo},
         emailRedirectTo: _enderecoRetorno,
       );
       final User? utilizador = resposta.user;
+      // Com a confirmação de email ligada, o Supabase não diz que o email
+      // já tem conta (para não revelar quem está registado): devolve um
+      // utilizador sem identidades e não envia nada.
+      if (utilizador != null &&
+          resposta.session == null &&
+          (utilizador.identities?.isEmpty ?? false)) {
+        throw const ExcecaoAutenticacao(
+          'Já existe uma conta com este email. Entra, ou toca em "Esqueceste '
+          'a senha?" para criar uma senha nova.',
+        );
+      }
       if (resposta.session == null || utilizador == null) {
         return null;
       }
@@ -248,10 +274,21 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
   @override
   Future<Utilizador> entrar({required String email, required String senha}) {
     return _protegido(() async {
-      final AuthResponse resposta = await _cliente.auth.signInWithPassword(
-        email: email.trim().toLowerCase(),
-        password: senha,
-      );
+      final AuthResponse resposta;
+      try {
+        resposta = await _cliente.auth.signInWithPassword(
+          email: email.trim().toLowerCase(),
+          password: senha,
+        );
+      } on AuthException catch (erro) {
+        if (erro.code == 'email_not_confirmed') {
+          throw const ExcecaoEmailPorConfirmar(
+            'Ainda não confirmaste o email. Abre o email que te enviámos, ou '
+            'toca em "Reenviar email".',
+          );
+        }
+        rethrow;
+      }
       final User? utilizador = resposta.user;
       if (utilizador == null) {
         throw const ExcecaoAutenticacao(
@@ -270,6 +307,18 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
         redirectTo: _enderecoRetorno,
       ),
       porOmissao: 'Não foi possível enviar o email. Tenta de novo.',
+    );
+  }
+
+  @override
+  Future<void> reenviarConfirmacao(String email) {
+    return _protegido(
+      () => _cliente.auth.resend(
+        type: OtpType.signup,
+        email: email.trim().toLowerCase(),
+        emailRedirectTo: _enderecoRetorno,
+      ),
+      porOmissao: 'Não foi possível reenviar o email. Tenta de novo.',
     );
   }
 
@@ -382,7 +431,9 @@ class RepositorioAutenticacaoSupabase implements RepositorioAutenticacao {
     required String porOmissao,
   }) async {
     try {
-      return await acao();
+      // Com rede fraca um pedido pode ficar pendurado: ao fim deste tempo a
+      // pessoa recebe a mensagem de ligação e pode tentar de novo.
+      return await acao().timeout(_limiteEspera);
     } on ExcecaoAutenticacao {
       rethrow;
     } catch (erro) {

@@ -32,6 +32,10 @@ abstract final class Validadores {
     if (nome.length < 3 || !nome.contains(' ')) {
       return 'Introduz o nome completo.';
     }
+    // O mesmo limite do perfil no servidor.
+    if (nome.replaceAll(RegExp(r'\s+'), ' ').length > 80) {
+      return 'Nome demasiado longo (máximo 80 caracteres).';
+    }
     return null;
   }
 
