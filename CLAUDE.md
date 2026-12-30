@@ -1021,3 +1021,15 @@ dados do registo, e nunca falha (valores estranhos ficam vazios; em último
 caso cria um perfil vazio) — antes, quem confirmava o email ficava sem nome
 no perfil; preenche também as contas que já existem. Validada no PGlite
 (13 casos, incluindo 100 registos seguidos) — **por aplicar**.
+
+Emails em português (30/12/2026): `supabase/templates/confirmar_conta.html`
+("Confirm signup", assunto "Confirma a tua conta na All with us") e
+`nova_senha.html` ("Reset password", assunto "Cria uma senha nova na All with
+us"), colados à mão no painel (Authentication → Emails → Templates). Testado
+de ponta a ponta com uma caixa temporária: o email sai pelo Brevo, a conta
+confirma, entra e o perfil fica com nome e cidade. Notas do teste: no Brevo
+foi preciso desligar o bloqueio de IPs desconhecidos (Security → Authorized
+IPs) e o Username do SMTP é o login `…@smtp-brevo.com`; o Site URL do
+projeto tinha `http://localhost:3000` (tem de ser
+`https://allwithus.pages.dev/app/`); com remetente Gmail o Brevo reescreve-o
+para `…@brevosend.com` (melhor um domínio próprio).
